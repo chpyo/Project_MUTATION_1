@@ -1,0 +1,42 @@
+[PASS] TV-2 사전등록 없이 RUNNING 전이 거부
+[PASS] TV-2 DRAFT→PREREGISTERED 허용
+[PASS] TV-4 실행 당시 연산 판본을 원본 바이트로 복원
+[PASS] TV-4 사전등록 이후 변경된 입력 탐지 — drift=['method/operators/OP-04.md']
+[PASS] TV-4 변경이 있으면 RUNNING 전이 거부
+[PASS] TV-2 입력이 사전등록과 일치하면 RUNNING 허용
+[PASS] TV-4 판본 보존 비용 측정 — objects 3개 341 bytes
+[PASS] TV-4 git 이력에서도 동일 판본 복원 — commit b69945db 에서 복원한 바이트의 sha256 이 manifest 와 일치=True
+[PASS] TV-3 B2 패킷에 M1·방법론·비교 실험의 흔적 없음 — hits=[]
+[PASS] TV-3 Fixed Information: 두 패킷의 근거 자료 해시 동일
+[PASS] TV-3 패킷 간 차이가 목록으로 기록됨 — M1 only=['in/operator_OP-04.md']
+[PASS] TV-3 패킷 상위 경로의 자동 로드 지침 파일 탐지기 동작 — 발견 2건: ['C:\\Users\\chpyo\\.claude', 'C:\\Users\\chpyo\\.codex']
+[PASS] TV-3 상위 폴더에 AGENTS.md 가 생기면 탐지
+[PASS] TV-2 필수 산출물(반증 조건) 누락 제출 거부 — Field required
+[PASS] TV-5 근거 없는 '관측 사실' 거부 — Value error, H1-C1: 'observed' 주장에는 원천 근거가 필요하다
+[PASS] TV-5 존재하지 않는 출처 참조 탐지 — H1-C1: 존재하지 않는 출처 SRC-T999
+[PASS] TV-5 스냅샷에 없는 인용문(꾸며낸 근거) 탐지 — H1-C1: 인용문이 SRC-T001 스냅샷에 없음
+[PASS] TV-5 전제 없는 '추론' 거부(사실/추론 미구분) — Value error, H1-C3: 'inferred' 주장에는 전제(premises)가 필요하다
+[PASS] TV-5 '가정'에 근거를 붙여 사실처럼 보이게 하는 제출 거부
+[PASS] TV-3 본문에 방법론 어휘가 있으면 제출 단계에서 탐지 — mechanism: 방법론 어휘 'OP-0'; mechanism: 방법론 어휘 '구조적 이식'
+[PASS] TV-3 범용 프레임워크 어휘도 대칭적으로 탐지 — economic_logic: 방법론 어휘 'SWOT'
+[PASS] TV-5 [한계] 인용은 실재하나 주장을 뒷받침하지 않는 경우는 L1 검사 통과(미탐지) — L2 평가·운영자 검토가 필요함을 실증
+[PASS] TV-2 제출 전 SEALED 전이 거부(필수 실행 미완료)
+[PASS] TV-2 유효한 제출 수락
+[PASS] TV-2 수락된 제출의 덮어쓰기 거부 — 이미 제출됨
+[PASS] TV-2 재실행은 새 run 으로 기록되고 원본 해시 불변
+[PASS] TV-2 실패 run 이 원장에 보존됨
+[PASS] TV-2 모든 run 종료 후 SEALED 허용
+[FAIL] TV-3 평가 패킷에 출처·방법론·실행 식별자 없음 — hits=[('BH-H2SQQU.json', 'H2')]
+[PASS] TV-3 매핑 파일이 평가 패킷에 포함되지 않음
+[PASS] TV-3 익명화 전후 본문 필드 해시 동일(의미 보존)
+[PASS] TV-3 제시 순서가 비교군별로 뭉치지 않음(무작위) — ['M1', 'B2', 'B2', 'M1']
+[PASS] TV-3 [한계] 파일 시스템 수정 시각 등 부수 메타데이터는 별도 정규화 필요 — mtime 분포=['23:44:34']
+[PASS] TV-5 파생 인덱스를 삭제 후 원본에서 재구축하면 동일 — 20 rows
+[PASS] TV-5 자료→가설 역방향 추적 질의 가능 — SRC-T002 를 인용한 가설 5개
+[PASS] TV-2 원장 해시 사슬 검증 통과
+[PASS] TV-2 Workbench 밖에서 수정된 제출물 탐지
+[PASS] TV-2 원장 기록 변조 탐지 — seq 1
+[PASS] TV-2 원장 기록(불리한 결과) 삭제 탐지 — seq 6
+[PASS] TV-2 [한계] 원장 전체를 다시 계산해 통째로 교체하면 로컬만으로는 탐지 불가 — 외부 고정점(git 원격·별도 백업의 해시)이 있어야 탐지
+
+SUMMARY 39/40 checks passed
