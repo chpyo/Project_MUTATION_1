@@ -8,6 +8,7 @@ import os
 import secrets
 import sys
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -319,12 +320,19 @@ class Vault:
         files, bad = {}, []
         for e in events:
             files.update(e["files"])
+
+        def actual(rel):
+            try:
+                return sha_file(self.root / rel)
+            except FileNotFoundError:
+                return None
+        with ThreadPoolExecutor(8) as pool:  # 처음 여는 파일은 백신 검사로 느리다. 읽기만 나란히 한다
+            found = dict(zip(files, pool.map(actual, files)))
         for rel, sha in files.items():
-            p = self.root / rel
-            if not p.exists():
+            if found[rel] is None:
                 if not any(rel.startswith(f"evidence/{s}/") for s in redacted):
                     bad.append(f"없음: {rel}")
-            elif sha_file(p) != sha:
+            elif found[rel] != sha:
                 bad.append(f"해시 다름: {rel}")
         add("2 기록 파일", not bad, "; ".join(bad) or f"파일 {len(files)}개")
         bad = self._check_refs(events)

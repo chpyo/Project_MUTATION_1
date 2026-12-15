@@ -60,8 +60,8 @@ def test_altered_card_stops_sealing(w, monkeypatch):
     w.run_all()
     real = experiment.make_card
 
-    def bad(anon, cid, h):
-        c = real(anon, cid, h)
+    def bad(*a):
+        c = real(*a)
         c["body"]["mechanism"] += "."
         return c
     monkeypatch.setattr(experiment, "make_card", bad)

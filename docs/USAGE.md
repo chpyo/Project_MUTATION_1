@@ -180,4 +180,4 @@ mwb verify --anchor <가장 최근에 남긴 해시>
 .venv\Scripts\python -m pytest -q
 ```
 
-전체에 약 7분 걸린다. 가상 자료만 쓰고 임시 폴더에서 돈다.
+전체에 10분쯤 걸린다. 가상 자료만 쓰고 임시 폴더에서 돈다.
