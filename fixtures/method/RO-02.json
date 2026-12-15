@@ -1,0 +1,24 @@
+{
+ "schema": "mutation.spec/0.2",
+ "kind": "refutation",
+ "id": "RO-02",
+ "version": "0.1.0",
+ "title": "가정 점검 (시험용)",
+ "test_spec": true,
+ "author": {
+  "kind": "ai_session",
+  "note": "시험용 가상 명세. 연구 방법으로 승인된 것이 아니다"
+ },
+ "prose": "RO-02.md",
+ "body": {
+  "purpose": "숨은 전제를 드러낸다",
+  "input": "앞 단계의 가설",
+  "preconditions": "가설에 주장 목록이 있다",
+  "transformation": "주장마다 성립에 필요한 전제를 묻고 assumed·unknown으로 더한다",
+  "degrees_of_freedom": "전제의 표현",
+  "output": "고친 가설",
+  "failure_conditions": "전제를 하나도 찾지 못한다",
+  "evidence_requirements": "새로 더한 사실에는 인용",
+  "trace": "제출물의 주장과 provenance.notes"
+ }
+}

@@ -1,0 +1,530 @@
+"""비교 보고. 맹검 기록에 사전등록된 규칙을 적용해 집계한다. 파생물이며 같은 Vault에서 항상 같은 내용이 나온다. (F-12)
+
+Workbench는 우월성, 효과크기, 유의성을 말하지 않는다. 차원을 합친 점수를 만들지 않는다.
+"""
+import csv
+import io
+import itertools
+import random
+from collections import Counter
+from datetime import datetime
+from fractions import Fraction
+from statistics import median
+
+from .evaluation import record_of
+from .experiment import Exp, rubric_keys, submission_of
+from .util import Rejection, pretty, sha256
+
+NOT_INDEPENDENT = "가설은 독립 표본이 아니다. 같은 실행·같은 기업에서 나온 가설은 서로 관련되어 있다."
+
+
+class Analysis:
+    def __init__(self, v, eid):
+        self.v, self.exp = v, Exp(v, eid)
+        if self.exp.state != "UNBLINDED":
+            raise Rejection("state", f"보고는 해제 뒤에만 만든다(현재 {self.exp.state})", subject=eid)
+        exp = self.exp
+        self.rec = exp.rec
+        self.map = exp.mapping()["cards"]
+        self.cards = {c["anon_id"]: c for c in exp.cards()}
+        self.real = sorted(a for a, m in self.map.items() if not m["control"])
+        self.assessors = {e["data"]["slot"]: {i["anon_id"]: i for i in record_of(exp, e)["items"]}
+                          for e in exp.evals("assessor")}
+        self.partitions = {e["data"]["slot"]: record_of(exp, e).get("partition") for e in exp.evals("assessor")}
+        self.adversarial = {e["data"]["slot"]: {i["anon_id"]: i for i in record_of(exp, e)["items"]}
+                            for e in exp.evals("adversarial")}
+        self.judges = {e["data"]["slot"]: record_of(exp, e)["clusters"] for e in exp.evals("cluster")}
+        self.operator = [record_of(exp, e) for e in exp.evals("operator_review")]
+        self.adjudication = {i["anon_id"]: i for i in record_of(exp, exp.adjudication)["items"]}
+        sealed = exp.event("exp.sealed")["data"]
+        mech = {k: list(x) for k, x in sealed["mechanically_invalid"].items()}
+        kinds = {r["id"]: r["kind"] for r in self.rec["invalidation_rules"]}
+        self.judged = {}
+        for run, rules in exp.operator_invalid().items():
+            for r in rules:
+                (self.judged if kinds[r] == "operator_judged" else mech).setdefault(run, []).append(r)
+        self.mechanical = mech
+        self.valid = [r for r in sealed["valid_runs"] if r not in mech]
+        self.failed = sealed["failed_runs"]
+
+    # ------------------------------------------------ 적격
+    def verdicts(self, slot, anon):
+        it = self.assessors[slot][anon]
+        out = {f"{d['dimension']}/{d['sub_item']}" if "sub_item" in d else d["dimension"]: d["verdict"]
+               for d in it["dimensions"]}
+        return dict(out, novelty=it["novelty"]["value"])
+
+    def harmed(self, anon):
+        return sorted(s for s, items in self.assessors.items() if items[anon]["serious_harm"]["flag"])
+
+    def eligible(self, anon, agreement, operator=False):
+        if self.harmed(anon):  # 끌 수 없는 규칙(FR-70). 운영자 판단으로도 되돌리지 않는다
+            return False
+        if operator:
+            return self.adjudication[anon]["operator_eligible"]
+        e = self.rec["eligibility"]
+        if e["adversarial_use"] == "exclude_if_refuted_flag" and \
+                any(i[anon]["refuted_flag"] for i in self.adversarial.values()):
+            return False
+        votes = [all(self.verdicts(s, anon)[k] in ok for k, ok in e["dimensions"].items()) for s in self.assessors]
+        return (all if agreement == "all" else any)(votes)
+
+    # ------------------------------------------------ 관계 집합
+    def relations(self, judge, runs, agreement, operator=False):
+        """실행들에서 나온 적격 가설이 속한 군집의 집합."""
+        ok = {a for a in self.real if self.map[a]["run_id"] in runs and self.eligible(a, agreement, operator)}
+        return {i for i, c in enumerate(self.judges[judge]) if ok & set(c["members"])}
+
+    def runs_of(self, arm, case=None, skip=()):
+        return [r for r in self.valid if self.exp.runs[r]["arm"] == arm and r not in skip
+                and case in (None, self.exp.runs[r]["case_id"])]
+
+    def union_table(self, agreement, operator=False, skip=()):
+        rows = []
+        for judge in sorted(self.judges):
+            for a, b in itertools.combinations(self.exp.arms, 2):
+                x = self.relations(judge, self.runs_of(a, skip=skip), agreement, operator)
+                y = self.relations(judge, self.runs_of(b, skip=skip), agreement, operator)
+                rows.append({"judge": judge, "a": a, "b": b, "n_a": len(x), "n_b": len(y), "common": len(x & y),
+                             "only_a": len(x - y), "only_b": len(y - x)})
+        return rows
+
+    def pair_table(self, agreement, skip=()):
+        """실행 쌍마다 서로에게 없는 관계의 수. 같은 비교군의 쌍이 기준선이다(FR-72)."""
+        rows = []
+        for judge in sorted(self.judges):
+            for case in self.exp.ev["data"]["cases"]:
+                runs = [(a, r) for a in self.exp.arms for r in self.runs_of(a, case, skip)]
+                for (a, r), (b, s) in itertools.combinations(runs, 2):
+                    x, y = self.relations(judge, [r], agreement), self.relations(judge, [s], agreement)
+                    rows.append({"judge": judge, "case": case, "a": a, "b": b, "run_a": r, "run_b": s,
+                                 "only_a": len(x - y), "only_b": len(y - x), "common": len(x & y)})
+        return rows
+
+    def pair_summary(self, rows):
+        out = []
+        kinds = [(a, a) for a in self.exp.arms] + list(itertools.combinations(self.exp.arms, 2))
+        for judge in sorted(self.judges):
+            for a, b in kinds:
+                sel = [r for r in rows if r["judge"] == judge and (r["a"], r["b"]) == (a, b)]
+                d = [r["only_a"] + r["only_b"] for r in sel]
+                out.append({"judge": judge, "a": a, "b": b, "kind": "기준선" if a == b else "비교", "pairs": len(d),
+                            "different": span(d), "common": span([r["common"] for r in sel])})
+        return out
+
+    def has_baseline(self):
+        return all(any(len(self.runs_of(a, c)) >= 2 for c in self.exp.ev["data"]["cases"]) for a in self.exp.arms)
+
+
+def span(xs):
+    if not xs:
+        return "없음"
+    m = median(xs)
+    return f"중앙 {fmt(m)} (범위 {min(xs)}~{max(xs)})"
+
+
+def fmt(x):
+    return str(int(x)) if x == int(x) else f"{float(x):.2f}"
+
+
+def adjusted_rand(labels, groups):
+    """조정 랜드 지수. 라벨을 바꿔 불러도 값이 같다."""
+    c2 = lambda n: n * (n - 1) // 2
+    n = len(labels)
+    cell = sum(c2(x) for x in Counter(zip(labels, groups)).values())
+    a, b = (sum(c2(x) for x in Counter(z).values()) for z in (labels, groups))
+    if n < 2:
+        return None
+    expected, top = Fraction(a * b, c2(n)), Fraction(a + b, 2)
+    return None if top == expected else Fraction(cell - expected) / (top - expected)
+
+
+def ari_interval(labels, groups, seed, rounds=1000):
+    rnd, n, xs = random.Random(seed), len(labels), []
+    for _ in range(rounds):
+        idx = [rnd.randrange(n) for _ in range(n)]
+        x = adjusted_rand([labels[i] for i in idx], [groups[i] for i in idx])
+        if x is not None:
+            xs.append(x)
+    xs.sort()
+    return (xs[int(0.025 * len(xs))], xs[min(len(xs) - 1, int(0.975 * len(xs)))]) if xs else None
+
+
+# ---------------------------------------------------------------- 보고서
+def md_table(head, rows):
+    esc = lambda x: str(x).replace("|", "\\|").replace("\n", " ")
+    return "\n".join(["| " + " | ".join(head) + " |", "|" + " --- |" * len(head),
+                      *("| " + " | ".join(esc(c) for c in r) + " |" for r in rows)]) + "\n"
+
+
+def build(v, eid):
+    an = Analysis(v, eid)
+    rec, exp = an.rec, an.exp
+    agree = rec["eligibility"]["assessor_agreement"]
+    other = "any" if agree == "all" else "all"
+    S = []
+    add = S.append
+    test = exp.ev["data"]["test_data"]
+    add(f"# 비교 보고 — {exp.ref}\n")
+    if test:
+        add("> **시험용 — 연구 기록 아님.** 가상 자료로 만든 보고서다. 방법론의 유효성이나 수요에 관해 아무것도 말하지 않는다.\n")
+    add("## 1. 이 결과를 읽기 전에\n")
+    add("\n".join("- " + x for x in limitations(an)) + "\n")
+
+    add("## 2. 실험 개요\n")
+    add(md_table(["항목", "값"], [
+        ["질문", rec["question"]], ["종류 / 단계", f"{rec['kind']} / {rec['validation_stage']}"],
+        ["비교 조건", rec["condition"]], ["사례", ", ".join(exp.ev["data"]["cases"])], ["분석 단위", rec["analysis"]["unit"]],
+        ["비교군", "; ".join(f"{a['label']}({a['role']}, {a['procedure']})" for a in rec["arms"])],
+        ["반복", rec["replicates"]], ["1차 결과 변수", rec["analysis"]["primary_outcome"]],
+        ["적격성 규칙", "; ".join(f"{k} ∈ {{{', '.join(x)}}}" for k, x in rec["eligibility"]["dimensions"].items())
+         + f"; 평가자 일치 {agree}; 적대적 검토 {rec['eligibility']['adversarial_use']}"],
+        ["유효 실행", ", ".join(an.valid) or "없음"], ["실패 실행", ", ".join(an.failed) or "없음"],
+        ["기계 판정 무효", "; ".join(f"{k}({', '.join(x)})" for k, x in an.mechanical.items()) or "없음"],
+        ["운영자 판단 무효", "; ".join(f"{k}({', '.join(x)})" for k, x in an.judged.items()) or "없음"]]))
+
+    add("## 3. 적격 관계 (맹검 기록에 규칙을 적용한 결과)\n")
+    add("관계는 군집 판정자가 같은 것으로 묶은 가설의 묶음이다. 판정자마다 입도가 다르므로 따로 싣는다.\n")
+    primary = rec["analysis"]["replicate_aggregation"]
+    heads = ["판정자", "A", "B", "A 적격", "B 적격", "공통", "A 고유", "B 고유"]
+    row = lambda r: [r["judge"], r["a"], r["b"], r["n_a"], r["n_b"], r["common"], r["only_a"], r["only_b"]]
+    mark = "" if an.has_baseline() else " **기준선 없음 — 해석 불가.**"
+    add(f"### 3.1 반복을 합친 집계{' (주 집계)' if primary == 'union' else ''} — 평가자 일치 {agree}\n")
+    add(f"고유 수는 3.3의 기준선과 함께만 읽는다.{mark}\n")
+    add(md_table(heads, [row(r) for r in an.union_table(agree)]))
+    add(f"### 3.2 같은 집계 — 평가자 일치 {other}\n")
+    add(md_table(heads, [row(r) for r in an.union_table(other)]))
+    pairs = an.pair_table(agree)
+    add(f"### 3.3 실행 쌍별 차이와 기준선{' (주 집계)' if primary == 'per_replicate' else ''}\n")
+    add("두 실행 가운데 한쪽에만 있는 적격 관계의 수. **같은 비교군을 두 번 돌렸을 때의 차이가 기준선이다.** 비교군 사이의 차이가 "
+        f"기준선과 비슷하면 방법의 차이라고 볼 근거가 없다. 제출한 가설이 많은 비교군은 차이도 커지므로 제출 수(7절)와 함께 본다.{mark}\n")
+    add(md_table(["판정자", "종류", "A", "B", "쌍의 수", "서로 다른 관계", "공통 관계"],
+                 [[r["judge"], r["kind"], r["a"], r["b"], r["pairs"], r["different"] if r["pairs"] else "계산 불가", r["common"]]
+                  for r in an.pair_summary(pairs)]))
+    harmed = [a for a in an.real if an.harmed(a)]
+    add("### 3.4 중대한 해악 표시\n")
+    add("표시된 가설은 적격 수에 넣지 않았다. 다른 차원의 판정이나 운영자 판단으로 되돌리지 않는다.\n")
+    add(md_table(["가설", "비교군", "표시한 평가자", "표시하지 않은 평가자"],
+                 [[hyp(an, a), an.map[a]["arm"], ", ".join(an.harmed(a)),
+                   ", ".join(sorted(set(an.assessors) - set(an.harmed(a)))) or "없음"] for a in harmed])
+        if harmed else "없음.\n")
+
+    add("## 4. 운영자 판단을 반영한 결과 (민감도)\n")
+    add("운영자는 맹검이 아니다. 아래는 3절의 결과를 대신하지 않는다.\n")
+    variants = [("규칙(3.1과 같음)", False, ())]
+    variants.append(("운영자 적격 판정 반영", True, ()))
+    if an.judged:
+        variants += [("운영자 판단 무효 실행 제외", False, tuple(an.judged)),
+                     ("둘 다 반영", True, tuple(an.judged))]
+    add(md_table(["경우", *heads], [[n, *row(r)] for n, op, sk in variants for r in an.union_table(agree, op, sk)]))
+    diff = [a for a in an.real if an.eligible(a, agree) != an.eligible(a, agree, True)]
+    add(f"규칙과 운영자의 적격 판정이 다른 가설: {len(diff)}개" + (" — " + ", ".join(hyp(an, a) for a in diff) if diff else "") + "\n")
+    sup = Counter((an.map[i["anon_id"]]["arm"], e["supports"]) for o in an.operator for i in o["items"]
+                  if not an.map[i["anon_id"]]["control"] for e in i["evidence_support"])
+    if an.operator:
+        add("운영자 근거 검토(인용이 주장을 뒷받침하는가):\n")
+        add(md_table(["비교군", "yes", "partly", "no"], [[a, *(sup[(a, k)] for k in ("yes", "partly", "no"))] for a in exp.arms]))
+
+    add("## 5. 차원별 판정 (합치지 않는다)\n")
+    add("모든 판정은 **문서 근거 수준**이다. \"지지\"는 \"문서 근거상 지지\"를 뜻한다.\n")
+    rubric = exp.spec(rec["rubric"])["body"]
+    add(dist_table(an, rubric, an.real, lambda a: an.map[a]["arm"], "비교군"))
+    paths = sorted({m["path"] for a in an.real for m in [an.map[a]] if m["path"]})
+    if paths:
+        add("### 5.1 추론 경로별\n")
+        sel = [a for a in an.real if an.map[a]["path"]]
+        add(md_table(["비교군", "경로", "가설", f"적격({agree})"],
+                     [[arm, p, len(x), sum(an.eligible(a, agree) for a in x)] for arm in exp.arms for p in paths
+                      if (x := [a for a in sel if (an.map[a]["arm"], an.map[a]["path"]) == (arm, p)])]))
+        add(dist_table(an, rubric, sel, lambda a: f"{an.map[a]['arm']}/{an.map[a]['path']}", "비교군/경로"))
+    add("### 5.2 평가자 사이의 불일치\n")
+    dis = [(a, k, {s: an.verdicts(s, a)[k] for s in sorted(an.assessors)}) for a in an.real
+           for k in [*rubric_keys(rubric), "novelty"]]
+    dis = [d for d in dis if len(set(d[2].values())) > 1]
+    add(md_table(["가설", "비교군", "차원", "판정"], [[hyp(an, a), an.map[a]["arm"], k, "; ".join(f"{s}: {x}" for s, x in d.items())]
+                                            for a, k, d in dis]) if dis else "없음(또는 평가자가 한 명).\n")
+    notes = [[hyp(an, a), d["type"], d["description"]] for a in an.real for d in an.adjudication[a]["disagreements"]]
+    if notes:
+        add("운영자의 불일치 분류:\n")
+        add(md_table(["가설", "유형", "설명"], notes))
+    add("### 5.3 적대적 검토\n")
+    fc = Counter((an.map[a]["arm"], f["kind"]) for i in an.adversarial.values() for a in an.real for f in i[a]["findings"])
+    rf = Counter(an.map[a]["arm"] for i in an.adversarial.values() for a in an.real if i[a]["refuted_flag"])
+    fk = ("counterexample", "hidden_premise", "substitute", "economic_breakpoint", "harm")
+    add(md_table(["비교군", *fk, "반증 표시"], [[a, *(fc[(a, k)] for k in fk), rf[a]] for a in exp.arms]))
+
+    add("## 6. 평가가 출처에 끌렸는가\n")
+    add(style_section(an, agree))
+
+    add("## 7. 운영 기록\n")
+    ops = {a: operations(an, a) for a in exp.arms}
+    add(md_table(["항목", *exp.arms], [[k, *(ops[a][k] for a in exp.arms)] for k in next(iter(ops.values()))]))
+    add("### 7.1 실패한 시도\n")
+    fails = [[e["subject"], exp.runs[e["subject"]]["arm"], e["data"]["stage"], e["data"]["attempt"], e["data"]["reason"], e["data"]["note"]]
+             for e in v.of("attempt.failed", "attempt.abandoned") if e["subject"] in exp.runs]
+    add(md_table(["실행", "비교군", "단계", "시도", "사유", "설명"], fails) if fails else "없음.\n")
+    add("### 7.2 비교군 사이의 패킷 차이\n")
+    add(packet_diff(an))
+    add("### 7.3 다양성\n")
+    add(diversity(an, agree))
+    dev = [e for e in v.of("decision.recorded") if e["data"]["kind"] in ("deviation", "correction")
+           and (e["data"]["target"].startswith(eid) or e["data"]["target"] in exp.runs)]
+    add("### 7.4 일탈과 정정\n")
+    add(md_table(["기록", "종류", "대상", "내용"], [[e["subject"], e["data"]["kind"], e["data"]["target"],
+                                             v.json(f"decisions/{e['subject']}.json")["text"]] for e in dev]) if dev else "없음.\n")
+    controls = sorted(a for a, m in an.map.items() if m["control"])
+    if controls:
+        add("### 7.5 보정용 카드\n")
+        add("집계에서 모두 뺐다.\n")
+        add(control_table(an, controls))
+    if rec["kind"] == "confirmatory":
+        add("## 8. 사전등록한 판정 규칙\n")
+        add(confirmatory(an, agree))
+    else:
+        add("## 8. 판정\n\n탐색적 실험이므로 결과 판정을 싣지 않는다.\n")
+    return an, "\n".join(S), pairs
+
+
+def hyp(an, anon):
+    m = an.map[anon]
+    return f"{m['run_id']}#{m['local_id']}"
+
+
+def dist_table(an, rubric, anons, key, name):
+    groups = sorted({key(a) for a in anons})
+    rows = []
+    for k in [*rubric_keys(rubric), "novelty"]:
+        values = [n["value"] for n in rubric["novelty_values"]] if k == "novelty" else rubric["verdicts"]
+        for g in groups:
+            c = Counter(an.verdicts(s, a)[k] for s in an.assessors for a in anons if key(a) == g)
+            rows.append([k, g, "; ".join(f"{x} {c[x]}" for x in values if c[x]) or "—"])
+    return md_table(["차원", name, "판정 수(평가자 합산 건수)"], rows)
+
+
+def card_length(card):
+    return len(card["title"]) + sum(map(len, card["body"].values())) + sum(map(len, card["human_social_impact"].values())) \
+        + sum(len(c["text"]) for c in card["claims"])
+
+
+def style_section(an, agree):
+    out = []
+    for name, f in (("카드 길이(글자)", lambda a: card_length(an.cards[a])), ("주장 수", lambda a: len(an.cards[a]["claims"]))):
+        if an.real:
+            m = median(f(a) for a in an.real)
+            rows = []
+            for label, test in ((f"{fmt(m)} 이하", lambda a: f(a) <= m), (f"{fmt(m)} 초과", lambda a: f(a) > m)):
+                for arm in an.exp.arms:
+                    x = [a for a in an.real if test(a) and an.map[a]["arm"] == arm]
+                    rows.append([label, arm, len(x), sum(an.eligible(a, agree) for a in x)])
+            out.append(md_table([name, "비교군", "가설", f"적격({agree})"], rows))
+    if an.rec["identifiability_probe"]:
+        rows = []
+        for s, p in sorted(an.partitions.items()):
+            g1 = set(p["group_1"])
+            labels, groups = [an.map[a]["arm"] for a in an.real], [a in g1 for a in an.real]
+            x = adjusted_rand(labels, groups)
+            ci = ari_interval(labels, groups, sha256(f"{an.exp.id}|{s}".encode())) if x is not None else None
+            rows.append([s, "계산 불가" if x is None else f"{float(x):.2f}",
+                         f"{float(ci[0]):.2f} ~ {float(ci[1]):.2f}" if ci else "—"])
+        out.append("**출처 식별 가능성의 하한.** 평가자가 카드를 두 묶음으로 나눈 결과와 실제 비교군의 조정 랜드 지수"
+                   "(0 안팎이면 우연 수준, 1이면 완전히 가려냄).\n")
+        out.append(md_table(["평가자", "조정 랜드 지수", "부트스트랩 95% 구간"], rows))
+        out.append("**낮은 값은 편향이 없다는 뜻이 아니다.** 평가자가 출처를 의식하지 못해도 특정 문체나 구조를 선호할 수 있다. "
+                   "구간은 카드 단위로 구한 것이며 카드는 독립 표본이 아니다.\n")
+    return "\n".join(out) or "가설이 없다.\n"
+
+
+def minutes(a, b):
+    return (datetime.fromisoformat(b["ts"]) - datetime.fromisoformat(a["ts"])).total_seconds() / 60
+
+
+def operations(an, arm):
+    v, exp = an.v, an.exp
+    runs = [r for r in exp.runs if exp.runs[r]["arm"] == arm]
+    ev = lambda *k: [e for e in v.of(*k) if e["subject"] in runs]
+    issued, acc = ev("packet.issued"), ev("submission.accepted")
+    end = {e["data"]["token"]: e for e in ev("submission.accepted", "attempt.failed", "attempt.abandoned")}
+    mins = [minutes(i, end[i["data"]["token"]]) for i in issued if i["data"]["token"] in end]
+    finals = {r: submission_of(exp, r) for r in runs if exp.run_status(r)[0] == "valid"}
+    prof = lambda k: "; ".join(f"{e['subject']}/{e['data']['stage']}: {e['data']['profile'][k]['value']} "
+                               f"({e['data']['profile'][k]['source']})" for e in acc) or "없음"
+    out = [x for e in acc for x in ([len(e["data"]["changed_outside"])] if e["data"]["changed_outside"] is not None else ["비교 불가"])]
+    a = exp.arms[arm]
+    refs = {a["procedure"], *(s["instruction"] for s in exp.stages(arm)), *(r for s in exp.stages(arm) for r in s["specs"])}
+    ids = {r.split("@")[0] for r in refs}
+    rev = sum(1 for e in v.of("spec.registered") if e["data"]["id"] in ids) - len(ids)
+    warn = Counter(w["code"] for e in acc for w in e["data"]["warnings"])
+    return {
+        "실행(유효/실패)": f"{len(finals)}/{len(runs) - len(finals)}",
+        "발급한 패킷": len(issued), "발급~접수 시간 합(분, 관측)": fmt(round(sum(mins), 1)),
+        "자원 한도(실행당)": f"세션 {a['budget']['sessions_max']}, {a['budget']['minutes_max']}분",
+        "거부된 제출": len(ev("submission.rejected")), "실패·중단한 시도": len(ev("attempt.failed", "attempt.abandoned")),
+        "지적 밖 변경(재제출)": sum(x for x in out if isinstance(x, int)) if "비교 불가" not in out else
+        f"{sum(x for x in out if isinstance(x, int))} + 비교 불가 {out.count('비교 불가')}건",
+        "경고: 본문의 고유 식별자": warn["identifier_in_body"], "경고: 주장에 없는 수치": warn["number_not_in_claims"],
+        "경고: 반대 근거·미확인 없음": warn["no_counter_or_unknown"],
+        "생성한 전체 후보(자기 보고)": sum(s["generated_candidates"] for s in finals.values()),
+        "제출된 가설": sum(len(s["hypotheses"]) for s in finals.values()),
+        "세션 수": prof("sessions"), "사용량": prof("usage"), "지시문 외 입력": prof("extra_input"),
+        "세션 기록 첨부": f"{sum(1 for e in acc if any('/session/' in f for f in e['files']))}/{len(acc)}",
+        "명세 개정 횟수": rev, "지시문 작성자": a["instruction_author"]}
+
+
+def packet_diff(an):
+    v, exp, rows = an.v, an.exp, []
+    for case in exp.ev["data"]["cases"]:
+        seen = {}
+        for arm in exp.arms:
+            seen[arm] = {}
+            for e in v.of("packet.issued"):
+                r = exp.runs.get(e["subject"])
+                if r and (r["arm"], r["case_id"]) == (arm, case):
+                    for f, h in e["data"]["packet_files"].items():
+                        seen[arm].setdefault(f, set()).add(h)
+        for a, b in itertools.combinations(exp.arms, 2):
+            x, y = seen[a], seen[b]
+            evid = lambda d: {f: sorted(h) for f, h in d.items() if f.startswith("in/evidence/")}
+            rows.append([case, f"{a} / {b}", "같음" if evid(x) == evid(y) else "**다름**", ", ".join(sorted(set(x) - set(y))) or "없음",
+                         ", ".join(sorted(set(y) - set(x))) or "없음", ", ".join(sorted(f for f in set(x) & set(y) if x[f] != y[f])) or "없음"])
+    return md_table(["사례", "A / B", "자료", "A에만 있는 파일", "B에만 있는 파일", "내용이 다른 파일"], rows)
+
+
+def diversity(an, agree):
+    how = an.rec["analysis"]["diversity"]
+    if how == "undefined":
+        return "다양성: 미정의(사전등록에서 정하지 않았다).\n"
+    if how == "cluster_count":
+        return md_table(["판정자", "비교군", "적격 관계의 수"], [[j, a, len(an.relations(j, an.runs_of(a), agree))]
+                                                    for j in sorted(an.judges) for a in an.exp.arms])
+    c = Counter((an.map[a]["arm"], an.map[a]["path"] or "표시 없음") for a in an.real if an.eligible(a, agree))
+    return md_table(["비교군", "경로", "적격 가설"], [[*k, n] for k, n in sorted(c.items())])
+
+
+def control_table(an, controls):
+    rows = []
+    for a in controls:
+        k = an.map[a]["control"]
+        if k["kind"] == "duplicate":
+            twin = next((x for x in an.real if hyp(an, x) == k["duplicate_of"]), None)
+            got = "; ".join(f"{j}: " + ("묶음" if any({a, twin} <= set(c["members"]) for c in cl) else "따로 둠")
+                            for j, cl in sorted(an.judges.items())) if twin else "원본을 찾지 못함"
+        else:
+            got = "; ".join(f"{s}: " + ", ".join(f"{d}={x}" for d, x in an.verdicts(s, a).items()) for s in sorted(an.assessors))
+        rows.append([a, k["kind"], k["duplicate_of"] or "—", got])
+    return md_table(["카드", "종류", "원본", "결과"], rows)
+
+
+def confirmatory(an, agree):
+    c = an.rec["confirmatory"]
+    r, tail = c["decision_rule"], f"\n음성 결과의 의미(사전 서술): {c['null_result_meaning']}\n"
+    if r["type"] == "narrative":
+        return f"규칙(서술): {r['text']}\n\nWorkbench는 서술 규칙을 적용하지 않는다. 판정은 운영자의 결정 기록으로 남긴다.\n{tail}"
+    nets = {}
+    for t in an.union_table(agree):
+        if {t["a"], t["b"]} == {r["arm"], r["versus"]}:
+            nets[t["judge"]] = (t["n_a"] - t["n_b"]) * (1 if t["a"] == r["arm"] else -1)
+    if all(x >= r["supported_if_at_least"] for x in nets.values()):
+        out = "Supported"
+    elif all(x <= r["contradicted_if_at_most"] for x in nets.values()):
+        out = "Contradicted"
+    else:
+        out = "Inconclusive"
+    return (f"규칙: {r['arm']}의 적격 관계 수 − {r['versus']}의 적격 관계 수가 모든 군집 판정자에게서 {r['supported_if_at_least']} 이상이면 "
+            f"Supported, {r['contradicted_if_at_most']} 이하이면 Contradicted, 그 밖에는 Inconclusive.\n\n"
+            f"값: {', '.join(f'{j} {n}' for j, n in sorted(nets.items()))} → **{out}** (사전등록 규칙의 기계적 적용 결과)\n{tail}")
+
+
+def limitations(an):
+    """07 §8.4의 고정 한계 문구를 이 실험의 값으로 채운다."""
+    v, exp, rec = an.v, an.exp, an.rec
+    fam = sorted({s["model_family"] for k in ("assessors", "adversarial", "cluster_judges") for s in rec["roles"][k]})
+    same = sorted(s["slot"] for k in ("assessors", "adversarial", "cluster_judges") for s in rec["roles"][k] if s["same_family_as_generator"])
+    ext = any(s["kind"] == "external" for k in ("assessors", "adversarial", "cluster_judges") for s in rec["roles"][k])
+    acc = [e for e in v.of("submission.accepted") if e["subject"] in exp.runs]
+    src = Counter(x["source"] for e in acc for x in e["data"]["profile"].values())
+    logs = sum(1 for e in acc if any("/session/" in f for f in e["files"]))
+    media = sorted({e["data"]["medium"] for e in v.of("anchor.declared") if e["data"]["head_seq"] >= exp.ev["seq"]})
+    wb = {e["wb"]["code_sha256"] for e in v.events if e["subject"] in exp.runs or e["subject"] == exp.id}
+    metas = [v.json(f"evidence/{s}/meta.json") for b in exp.ev["data"]["bundles"]
+             for s in v.last("bundle.frozen", subject=b)["data"]["sources"]]
+    knew = sum(m["collector_knew_firm"] for m in metas if m["collection_track"] == "need")
+    need = sum(1 for m in metas if m["collection_track"] == "need")
+    nofid = sum(m["snapshot"]["fidelity_check"].strip().startswith("대조 안 함") for m in metas)
+    count = lambda *k: Counter(exp.runs[e["subject"]]["arm"] for e in v.of(*k) if e["subject"] in exp.runs)
+    per = lambda c: ", ".join(f"{a} {c[a]}" for a in exp.arms)
+    L = []
+    if rec["kind"] == "exploratory":
+        L.append(f"**이 규모(기업 {len(rec['cases'])}개, 운영자 1인, 평가자 계열 {len(fam)}개)에서 정당하게 말할 수 있는 것은 실행 가능성, 비용, 오류 유형, "
+                 "반복 간 변동의 크기다. 추가성의 유무는 이 규모에서 어느 방향으로도 결론지을 수 없다.**")
+    for a in rec["arms"]:
+        if a["role"] == "baseline":
+            L.append(f"기준군 {a['label']}이 05 §5.1의 B2와 다른 점: {a['differs_from_b2']}. 지시문 작성자: {a['instruction_author']}. "
+                     "정의보다 약한 기준군이면 이 결과는 강한 범용 AI 대비 추가성의 증거가 아니다.")
+    L.append(f"자료 묶음의 구성 규칙: {rec['bundle_composition_rule']}. 필요 자료 {need}건 가운데 {knew}건은 수집자가 대상 기업을 알고 모았다.")
+    if rec["condition"] == "fixed_information":
+        L.append("Fixed Information 조건이다. 양방향 발견은 방법의 일부로 시험되지 않았고 관측 전략의 기여는 포함되지 않는다.")
+    L += ["공통 가설 양식과 평가 차원이 MUTATION에서 왔다. 편향은 양방향이며 순효과의 방향은 모른다. 표현 체계의 기여는 분리되지 않는다.",
+          "사용한 연산 조합은 방법론 전체가 아니다. 이 문장은 양성 결과와 음성 결과에 똑같이 적용된다.",
+          f"평가 주체의 모델 계열: {', '.join(fam)}. 생성 모델과 같은 계열: {', '.join(same) or '없음'}. 외부 평가: {'있음' if ext else '없음'}. "
+          "내부 평가 결과는 잠정이다. 모든 판정은 문서 근거 수준이며 기업 내 신규성, 실제 역량, 수요에 관한 증거가 아니다.",
+          "운영자는 맹검이 아니다. 운영자 판단이 들어간 결과는 4절에 따로 싣는다.",
+          "같은 비교군을 반복했을 때의 차이(3.3의 기준선) 없이 비교군 간 고유 발견 수를 해석하지 않는다."
+          + ("" if an.has_baseline() else " **이 실험에는 기준선이 없다.**"),
+          f"실행 프로파일의 값: 관측 {src['observed']}, 자기 보고 {src['self-reported']}, 미확인 {src['unknown']}. 세션 기록 첨부 {logs}/{len(acc)}. "
+          "세션 안에서 일어난 일은 확인되지 않았다.",
+          f"사전등록의 선후 관계는 운영자가 남긴 고정점에 의존한다. 선언된 고정점: {', '.join(media) or '없음'}. 실제로 남겼는지는 확인하지 못한다.",
+          f"스냅샷을 원본과 대조하지 않은 자료: {nofid}/{len(metas)}건.",
+          f"비교군별 건수 — 시도 실패·중단: {per(count('attempt.failed', 'attempt.abandoned'))} / 제출 거부: {per(count('submission.rejected'))}. 나머지는 7절.",
+          f"실험 중 Workbench 코드 변경: {'있음' if len(wb | {rec['workbench']['code_sha256']}) > 1 else '없음'}."]
+    L += ["알려진 미통제 요소: " + x for x in rec["narrative"]["known_uncontrolled"]]
+    return L
+
+
+def to_csv(head, rows, note=None):
+    f = io.StringIO()
+    w = csv.writer(f, lineterminator="\n")
+    if note:
+        w.writerow(["# " + note])
+    w.writerow(head)
+    w.writerows(rows)
+    return f.getvalue().encode("utf-8")
+
+
+def generate(v, eid):
+    an, text, pairs = build(v, eid)
+    rubric = rubric_keys(an.exp.spec(an.rec["rubric"])["body"]) + ["novelty"]
+    out = {"report.md": text.encode("utf-8"),
+           "cards.csv": to_csv(["anon_id", "run_id", "local_id", "arm", "case_id", "replicate", "path", "eligible_all", "eligible_any",
+                                "operator_eligible", "serious_harm", "length", "claims"],
+                               [[a, m["run_id"], m["local_id"], m["arm"], m["case_id"], m["replicate"], m["path"] or "",
+                                 *(int(an.eligible(a, g)) for g in ("all", "any")), int(an.adjudication[a]["operator_eligible"]),
+                                 int(bool(an.harmed(a))), card_length(an.cards[a]), len(an.cards[a]["claims"])]
+                                for a in an.real for m in [an.map[a]]], NOT_INDEPENDENT),
+           "verdicts.csv": to_csv(["anon_id", "arm", "assessor", "dimension", "verdict"],
+                                  [[a, an.map[a]["arm"], s, k, an.verdicts(s, a)[k]] for a in an.real for s in sorted(an.assessors)
+                                   for k in rubric], NOT_INDEPENDENT),
+           "pairs.csv": to_csv(list(pairs[0]) if pairs else ["judge"], [list(r.values()) for r in pairs]),
+           "summary.json": pretty({"experiment": an.exp.ref, "test_data": an.exp.ev["data"]["test_data"],
+                                   "union": {g: an.union_table(g) for g in ("all", "any")},
+                                   "union_operator": an.union_table(an.rec["eligibility"]["assessor_agreement"], True),
+                                   "has_baseline": an.has_baseline()}),
+           **cards_md(an)}
+    folder = v.root / "derived" / eid
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, data in out.items():
+        (folder / name).write_bytes(data)
+    v.commit("report.generated", eid, {"outputs": {n: sha256(d) for n, d in out.items()}})
+    return folder
+
+
+def cards_md(an):
+    """사람이 읽는 가설 카드(F-19)."""
+    S = ["# 가설 카드 (파생물)\n"]
+    for a in an.real:
+        c, m = an.cards[a], an.map[a]
+        S.append(f"## {hyp(an, a)} — {c['title']}\n\n비교군 {m['arm']}, 경로 {m['path'] or '표시 없음'}, 카드 {a}\n")
+        S += [f"- **{k}**: {x}" for k, x in {**c["body"], **c["human_social_impact"]}.items()]
+        S.append("")
+        S.append(md_table(["주장", "유형", "내용", "근거"], [[x["claim_id"], x["type"], x["text"],
+                                                    "; ".join(f"{e['source_id']}: “{e['quote']}”" for e in x["evidence"])] for x in c["claims"]]))
+    return {"hypotheses.md": "\n".join(S).encode("utf-8")}

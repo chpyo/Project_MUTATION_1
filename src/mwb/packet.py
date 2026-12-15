@@ -337,6 +337,10 @@ def run_submit(v, profile_path, session_logs=()):
     base, obj = d["vault_dir"], None
     tag = {"token": d["token"], "stage": d["stage"], "attempt": d["attempt"]}
     prior = [e for e in v.of("submission.rejected", subject=run_id) if e["data"].get("token") == d["token"]]
+    if len(prior) > exp.rec["resubmit_max"]:  # 거부는 기록됐지만 실패 사건을 쓰기 전에 죽은 경우
+        v.commit("attempt.failed", run_id, dict(tag, reason="contract_violation", note="재제출 한도 소진"))
+        collect(v, ev)
+        raise Rejection("resubmit_exhausted", "재제출 한도를 다 썼다", subject=run_id)
     try:
         obj = strict_json(raw)
         errs, phase = check_submission(obj, {
@@ -357,6 +361,7 @@ def run_submit(v, profile_path, session_logs=()):
             f"남은 재제출 {left}회. 같은 패킷에서 고쳐 다시 제출한다" if left > 0 else "재제출 한도를 다 써 이 시도는 실패로 끝났다"),
             errs, subject=run_id).mark_logged()
     ids = exp.spec(exp.rec["identifier_list"])["body"]["groups"]["hypothesis_body"]
+    ids = ids + [{"type": "token", "value": s["stage_id"]} for s in exp.stages(exp.runs[run_id]["arm"])]  # 단계 이름도 출처의 단서다
     data = dict(tag, hypotheses=[h["local_id"] for h in obj.get("hypotheses", [])],
                 generated=obj.get("generated_candidates", 0), warnings=warnings(obj, ids), resubmissions=len(prior),
                 changed_outside=_outside(v, prior, obj), profile={k: x for k, x in profile.items() if k != "schema"})

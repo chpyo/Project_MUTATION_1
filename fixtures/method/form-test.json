@@ -1,0 +1,80 @@
+{
+ "schema": "mutation.spec/0.2",
+ "kind": "form",
+ "id": "form-test",
+ "version": "0.1.0",
+ "title": "가설 양식 (시험용. D-05 미결)",
+ "test_spec": true,
+ "author": {
+  "kind": "ai_session",
+  "note": "시험용 가상 명세. 연구 방법으로 승인된 것이 아니다"
+ },
+ "prose": null,
+ "body": {
+  "title_max_chars": 80,
+  "fields": [
+   {
+    "id": "problem_need",
+    "label": "관측된 문제와 필요, 기존 대안",
+    "max_chars": 600
+   },
+   {
+    "id": "capability",
+    "label": "활용할 역량과 부족한 역량",
+    "max_chars": 600
+   },
+   {
+    "id": "novel_relationship",
+    "label": "새로 연결한 관계",
+    "max_chars": 600
+   },
+   {
+    "id": "mechanism",
+    "label": "가치가 생기는 원리",
+    "max_chars": 600
+   },
+   {
+    "id": "actors_transaction",
+    "label": "생산자·수혜자·구매자와 거래",
+    "max_chars": 600
+   },
+   {
+    "id": "economic_logic",
+    "label": "수익·비용·지속 가능성",
+    "max_chars": 600
+   },
+   {
+    "id": "falsification_experiment",
+    "label": "틀렸음을 보일 조건과 확인 방법",
+    "max_chars": 600
+   }
+  ],
+  "impact_items": [
+   {
+    "id": "user_benefit",
+    "label": "사용자 편익",
+    "max_chars": 300
+   },
+   {
+    "id": "human_capability",
+    "label": "사람의 역량 활용과 발전",
+    "max_chars": 300
+   },
+   {
+    "id": "employment",
+    "label": "일자리의 양과 질",
+    "max_chars": 300
+   },
+   {
+    "id": "social_externality",
+    "label": "사회적 외부효과",
+    "max_chars": 300
+   },
+   {
+    "id": "harms",
+    "label": "예상되는 해악. 없으면 그렇게 본 이유",
+    "max_chars": 300
+   }
+  ]
+ }
+}

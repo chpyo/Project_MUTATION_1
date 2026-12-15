@@ -1,0 +1,68 @@
+{
+ "schema": "mutation.spec/0.2",
+ "kind": "procedure",
+ "id": "m1-test",
+ "version": "0.1.0",
+ "title": "고정 절차 (시험용)",
+ "test_spec": true,
+ "author": {
+  "kind": "ai_session",
+  "note": "시험용 가상 명세. 연구 방법으로 승인된 것이 아니다"
+ },
+ "prose": null,
+ "body": {
+  "stages": [
+   {
+    "stage_id": "S1",
+    "path": null,
+    "instruction": "brief-m1-s1@0.1.0",
+    "specs": [
+     "OP-02@0.1.0"
+    ],
+    "input_stages": [],
+    "output": "stage_output",
+    "candidate_cap": 0
+   },
+   {
+    "stage_id": "S2a",
+    "path": "A",
+    "instruction": "brief-m1-s2a@0.1.0",
+    "specs": [
+     "OP-04@0.1.0"
+    ],
+    "input_stages": [
+     "S1"
+    ],
+    "output": "submission",
+    "candidate_cap": 2
+   },
+   {
+    "stage_id": "S2b",
+    "path": "B",
+    "instruction": "brief-m1-s2b@0.1.0",
+    "specs": [
+     "OP-05@0.1.0"
+    ],
+    "input_stages": [
+     "S1"
+    ],
+    "output": "submission",
+    "candidate_cap": 2
+   },
+   {
+    "stage_id": "S3",
+    "path": null,
+    "instruction": "brief-m1-s3@0.1.0",
+    "specs": [
+     "RO-02@0.1.0"
+    ],
+    "input_stages": [
+     "S2a",
+     "S2b"
+    ],
+    "output": "submission",
+    "candidate_cap": 4
+   }
+  ]
+ }
+}

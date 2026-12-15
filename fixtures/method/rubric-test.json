@@ -1,0 +1,76 @@
+{
+ "schema": "mutation.spec/0.2",
+ "kind": "rubric",
+ "id": "rubric-test",
+ "version": "0.1.0",
+ "title": "평가 기준 (시험용. D-13 미결)",
+ "test_spec": true,
+ "author": {
+  "kind": "ai_session",
+  "note": "시험용 가상 명세. 연구 방법으로 승인된 것이 아니다"
+ },
+ "prose": null,
+ "body": {
+  "dimensions": [
+   {
+    "id": "mechanistic_validity",
+    "label": "작동 원리",
+    "sub_items": []
+   },
+   {
+    "id": "evidence_strength",
+    "label": "근거 강도",
+    "sub_items": []
+   },
+   {
+    "id": "capability_fit",
+    "label": "역량 적합",
+    "sub_items": []
+   },
+   {
+    "id": "economic_viability",
+    "label": "경제적 개연성",
+    "sub_items": []
+   },
+   {
+    "id": "human_social_value",
+    "label": "인간·사회적 가치",
+    "sub_items": [
+     "user_benefit",
+     "human_capability",
+     "employment",
+     "social_externality"
+    ]
+   },
+   {
+    "id": "testability",
+    "label": "검증 가능성",
+    "sub_items": []
+   }
+  ],
+  "verdicts": [
+   "지지",
+   "조건부 성립",
+   "판단 유보",
+   "반증"
+  ],
+  "novelty_values": [
+   {
+    "value": "신규 후보",
+    "needs_citation": false
+   },
+   {
+    "value": "기존 관계의 구체화",
+    "needs_citation": true
+   },
+   {
+    "value": "기존 인식",
+    "needs_citation": true
+   },
+   {
+    "value": "판단 유보",
+    "needs_citation": false
+   }
+  ]
+ }
+}

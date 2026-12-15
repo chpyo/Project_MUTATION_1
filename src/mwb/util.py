@@ -47,8 +47,10 @@ def normalize(obj):
     if obj is None or isinstance(obj, (bool, int)):
         return obj
     if isinstance(obj, str):
-        if any(0xD800 <= ord(c) <= 0xDFFF for c in obj):
-            raise ValueError("짝 없는 서로게이트는 기록할 수 없다")
+        try:
+            obj.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError("짝 없는 서로게이트는 기록할 수 없다") from None
         return unicodedata.normalize("NFC", obj)
     if isinstance(obj, (list, tuple)):
         return [normalize(x) for x in obj]

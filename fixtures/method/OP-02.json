@@ -1,0 +1,24 @@
+{
+ "schema": "mutation.spec/0.2",
+ "kind": "operator",
+ "id": "OP-02",
+ "version": "0.1.0",
+ "title": "기능적 추상화 (시험용)",
+ "test_spec": true,
+ "author": {
+  "kind": "ai_session",
+  "note": "시험용 가상 명세. 연구 방법으로 승인된 것이 아니다"
+ },
+ "prose": "OP-02.md",
+ "body": {
+  "purpose": "제품·사업의 형태와 수행 기능을 분리한다",
+  "input": "대상 기업의 역량 자료",
+  "preconditions": "역량을 보여 주는 관측 사실이 하나 이상 있다",
+  "transformation": "형태 → 기능 → 성능·조건의 순서로 다시 적는다",
+  "degrees_of_freedom": "추상화 수준의 선택",
+  "output": "기능 항목의 목록",
+  "failure_conditions": "기능이 원래의 성능 조건과 연결되지 않는다",
+  "evidence_requirements": "기능마다 관측 사실 하나 이상",
+  "trace": "제출물의 주장과 provenance.notes"
+ }
+}

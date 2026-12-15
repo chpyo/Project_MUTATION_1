@@ -1,0 +1,16 @@
+{
+ "schema": "mutation.spec/0.2",
+ "kind": "instruction",
+ "id": "brief-m1-s2b",
+ "version": "0.1.0",
+ "title": "가설 구성 단계 나",
+ "test_spec": true,
+ "author": {
+  "kind": "ai_session",
+  "note": "시험용 가상 명세. 연구 방법으로 승인된 것이 아니다"
+ },
+ "prose": "brief-m1-s2b.md",
+ "body": {
+  "audience": "method"
+ }
+}

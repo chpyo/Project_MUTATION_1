@@ -1,0 +1,26 @@
+{
+ "schema": "mutation.spec/0.2",
+ "kind": "procedure",
+ "id": "general-test",
+ "version": "0.1.0",
+ "title": "자기 주도형 연구 (시험용)",
+ "test_spec": true,
+ "author": {
+  "kind": "ai_session",
+  "note": "시험용 가상 명세. 연구 방법으로 승인된 것이 아니다"
+ },
+ "prose": null,
+ "body": {
+  "stages": [
+   {
+    "stage_id": "S1",
+    "path": null,
+    "instruction": "brief-general@0.1.0",
+    "specs": [],
+    "input_stages": [],
+    "output": "submission",
+    "candidate_cap": 4
+   }
+  ]
+ }
+}

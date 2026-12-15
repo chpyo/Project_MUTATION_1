@@ -1,0 +1,24 @@
+{
+ "schema": "mutation.spec/0.2",
+ "kind": "operator",
+ "id": "OP-04",
+ "version": "0.1.0",
+ "title": "구조적 이식 (시험용)",
+ "test_spec": true,
+ "author": {
+  "kind": "ai_session",
+  "note": "시험용 가상 명세. 연구 방법으로 승인된 것이 아니다"
+ },
+ "prose": "OP-04.md",
+ "body": {
+  "purpose": "다른 영역의 작동 원리를 대상 문제에 대응시킨다",
+  "input": "기능 항목과 필요 자료",
+  "preconditions": "원천 사례의 작동 원리를 말할 수 있다",
+  "transformation": "원천 관계 → 대상 관계의 대응표를 만들고 조건의 차이를 적는다",
+  "degrees_of_freedom": "원천 사례의 선택",
+  "output": "가설",
+  "failure_conditions": "핵심 작동 원리가 대상에서 성립하지 않는다",
+  "evidence_requirements": "필요와 역량에 관측 사실 하나씩",
+  "trace": "제출물의 주장과 provenance.notes"
+ }
+}
