@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 from mwb import cli
+from mwb.experiment import Exp
 from mwb.vault import Vault
 
 REPO = Path(__file__).resolve().parents[1]
@@ -230,7 +231,8 @@ class World:
         keep = {k: h[k] for k in ("title", "body", "human_social_impact", "claims")}
         bad = copy.deepcopy(keep)
         bad["claims"][1]["text"] = "구매자는 월 300만원을 낸다."
-        first = next(r for r in self.v.json(f"experiments/{self.exp}/v1/plan.json")["runs"])["run_id"]
+        exp = Exp(self.v, self.exp)
+        first = next((r for r in exp.runs if exp.run_status(r)[0] == "valid"), "RUN-0001")  # 실패한 실행에는 원본이 없다
         return dump(self.tmp / "controls.json", {"schema": "mutation.control_cards/0.2", "cards": [
             {"control_kind": "duplicate", "duplicate_of": f"{first}#H1", "case_id": self.case_id, **keep},
             {"control_kind": "defective", "case_id": self.case_id, **bad}]})
