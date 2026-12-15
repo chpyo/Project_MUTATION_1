@@ -2,7 +2,7 @@
 
 **MVP Product Requirements Document v0.2 (Draft)**  
 **작성일:** 2026-12-15 / **개정:** 2026-12-16 (적대적 리뷰 R1·R2 반영. 변경 요지는 [리뷰 기록](docs/review/ADVERSARIAL_REVIEW.md))  
-**상태:** 제안 (Proposed) — 사용자 승인 전. **구현에 착수하지 않았다.**  
+**상태:** 승인 (Approved) — 2026-12-16 사용자 승인. 연구 방법 결정(D-03·04·05·13·15)과 M5는 승인 범위에 없다.  
 **상위 프로젝트:** Personal AI Lab · Project 001  
 **상위 문서:** [01](01_STATEMENT_OF_INTENT.md)~[06](06_ARCHITECTURE_INTENT.md) · [AGENTS.md](AGENTS.md) · [07_SYSTEM_ARCHITECTURE.md](07_SYSTEM_ARCHITECTURE.md)  
 **관련 문서:** [docs/adr/](docs/adr/README.md) · [기술 검증](docs/verification/TECH_VERIFICATION.md) · [적대적 리뷰](docs/review/ADVERSARIAL_REVIEW.md) · [사용자 결정 필요 사항](docs/DECISIONS_REQUIRED.md) · [파일럿 계획 초안](docs/POM_PILOT_PLAN_DRAFT.md)
