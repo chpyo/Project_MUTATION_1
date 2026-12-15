@@ -1,12 +1,11 @@
 """실험: 사전등록, 상태, 봉인, 해제, 종료. 상태는 원장에서 유도한다. (F-04, F-05, F-09, F-11)"""
-import copy
 import random
 import secrets
 
 from . import __version__
-from .contract import Contracts, body_text, err, identifier_scan
-from .registry import bundle_changed, case, contracts, decided, load_spec, require_anchor
-from .util import Rejection, UsageError, code_sha, pretty, read_json, sha256, sha_file, strict_json
+from .contract import Contracts, card_text, err, identifier_scan
+from .registry import bundle_changed, case, contracts, decided, identifier_groups, load_spec, require_anchor
+from .util import Rejection, UsageError, code_sha, fold, pretty, read_json, sha256, sha_file, strict_json
 
 CARD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CLOSED = ("UNBLINDED", "ABORTED", "INVALID")
@@ -70,7 +69,7 @@ class Exp:
     # ------------------------------------------------ 실행의 상태
     def stage_info(self, run_id, stage_id):
         def mine(kind):
-            return [e for e in self.v.of(kind, subject=run_id) if e["data"]["stage"] == stage_id]
+            return [e for e in self.v.of(kind, subject=run_id) if e["data"].get("stage") == stage_id]
         acc, issued = mine("submission.accepted"), mine("packet.issued")
         closed = mine("attempt.failed") + mine("attempt.abandoned")
         return {"accepted": acc[-1] if acc else None, "attempts": len(issued), "closed": len(closed),
@@ -96,7 +95,7 @@ class Exp:
         out = {}
         for rule in self.rec["invalidation_rules"]:
             for r in self.runs:
-                evs = [e for e in self.v.events if e["subject"] == r]
+                evs = [e for e in self.v.events if e["subject"] == r and not e["kind"].endswith(".rejected")]
                 if rule["kind"] == "packet_input_changed":
                     hit = any(e["kind"] == "packet.input_changed" for e in evs)
                 elif rule["kind"] == "workbench_version_changed":
@@ -232,7 +231,7 @@ def _semantics(v, rec, specs):
     def add(*a):
         errs.append(err(*a))
     labels = [a["label"] for a in rec["arms"]]
-    if len(set(labels)) != len(labels):
+    if len(set(map(fold, labels))) != len(labels):
         add("arm_label", "/arms", "비교군 라벨 중복")
     if {a["role"] for a in rec["arms"]} != {"baseline", "method"}:
         add("arm_role", "/arms", "baseline과 method가 각각 하나 이상 있어야 한다")
@@ -256,6 +255,16 @@ def _semantics(v, rec, specs):
     if identifier_scan([{"type": "token", "value": x} for x in labels], rec["narrative"]["clustering_guidance"]):
         add("arm_label_leak", "/narrative/clustering_guidance", "평가자에게 주는 지침에 비교군 라벨이 있다")
 
+    from .evaluation import static_text  # 봉인 뒤에야 막히지 않도록 평가 패킷의 고정된 글을 미리 검사한다
+    fixed = static_text(contracts(v), rec, {k: specs[r] for k, r in rec["evaluation_instructions"].items()},
+                        specs[rec["rubric"]]["body"])
+    hits = identifier_scan([{"type": "token", "value": x} for x in labels], fixed)
+    if hits:
+        add("arm_label_reserved", "/arms", "평가 패킷에 나오는 말과 같은 라벨이다. 다른 이름을 쓴다: " + ", ".join(hits))
+    groups = identifier_groups(v)
+    for a in rec["arms"]:
+        if identifier_scan(groups[a["role"]], "\n".join(a["profile"].values())):
+            add("identifier", f"/arms/{a['label']}/profile", "시작 안내에 들어갈 값에 실험 설계를 드러내는 식별자가 있다")
     rubric = specs[rec["rubric"]]["body"]
     for k, allowed in rec["eligibility"]["dimensions"].items():
         values = [n["value"] for n in rubric["novelty_values"]] if k == "novelty" else rubric["verdicts"]
@@ -264,7 +273,7 @@ def _semantics(v, rec, specs):
         elif not set(allowed) <= set(values):
             add("eligibility", f"/eligibility/{k}", "평가 기준에 없는 판정 값")
     slots = [s["slot"] for k in ("assessors", "adversarial", "cluster_judges") for s in rec["roles"][k]]
-    if len(set(slots)) != len(slots):
+    if len(set(map(fold, slots))) != len(slots):
         add("slot", "/roles", "평가 주체의 slot 이름 중복")
     if rec["min_assessors_complete"] > len(rec["roles"]["assessors"]):
         add("min_assessors", "/min_assessors_complete", "평가자 수보다 크다")
@@ -279,6 +288,8 @@ def _semantics(v, rec, specs):
             add("decision_rule", "/confirmatory/decision_rule", "비교군 라벨이 맞지 않는다")
         if rule["contradicted_if_at_most"] >= rule["supported_if_at_least"]:
             add("decision_rule", "/confirmatory/decision_rule", "두 임계값이 겹친다")
+        if rec["analysis"]["replicate_aggregation"] != "union":
+            add("decision_rule", "/confirmatory/decision_rule", "닫힌 규칙은 반복을 합친 집계(union)에만 정의되어 있다")
     return errs
 
 
@@ -327,11 +338,14 @@ def submission_of(exp, run_id):
     return strict_json(raw)
 
 
-def make_card(anon, case_id, h):
-    """평가자에게 보이는 것만 옮긴다(FR-53)."""
+def make_card(anon, case_id, h, form):
+    """평가자에게 보이는 것만 옮긴다(FR-53). 칸은 제출물의 순서가 아니라 양식의 순서로 놓는다."""
+    def ordered(values, spec):
+        return {f["id"]: values[f["id"]] for f in spec}
     ids = {c["claim_id"]: f"C{i}" for i, c in enumerate(h["claims"], 1)}
-    return {"anon_id": anon, "case_id": case_id, "title": h["title"], "body": copy.deepcopy(h["body"]),
-            "human_social_impact": copy.deepcopy(h["human_social_impact"]),
+    return {"anon_id": anon, "case_id": case_id, "title": h["title"],
+            "body": ordered(h["body"], form["fields"]),
+            "human_social_impact": ordered(h["human_social_impact"], form["impact_items"]),
             "claims": [{"claim_id": ids[c["claim_id"]], "type": c["type"], "text": c["text"],
                         "evidence": [{"source_id": e["source_id"], "quote": e["quote"]}
                                      for e in c.get("evidence", [])],
@@ -365,7 +379,7 @@ def seal(v, eid, control_path=None):
         for h in submission_of(exp, run_id)["hypotheses"]:
             entries.append(({"run_id": run_id, "arm": r["arm"], "replicate": r["replicate"], "case_id": r["case_id"],
                              "local_id": h["local_id"], "path": hypothesis_path(exp, r["arm"], h), "control": None}, h))
-    controls = _control_cards(exp, control_path)
+    controls = _control_cards(exp, control_path, {f"{m['run_id']}#{m['local_id']}" for m, _ in entries})
     for c in controls:
         entries.append(({"control": {"kind": c["control_kind"], "duplicate_of": c.get("duplicate_of")},
                          "case_id": c["case_id"]}, c))
@@ -375,7 +389,7 @@ def seal(v, eid, control_path=None):
     mapping, cards = {}, []
     for anon, (m, h) in zip(anons, entries):
         mapping[anon] = m
-        cards.append(make_card(anon, m["case_id"], h))
+        cards.append(make_card(anon, m["case_id"], h, exp.spec(exp.rec["form"])["body"]))
     _compare_with_originals(exp, cards, mapping)
     cards.sort(key=lambda c: c["anon_id"])
     v.commit("exp.sealed", eid, {"cards": len(cards), "controls": len(controls),
@@ -388,7 +402,7 @@ def seal(v, eid, control_path=None):
     return len(cards)
 
 
-def _control_cards(exp, path):
+def _control_cards(exp, path, known):
     want = exp.rec["control_cards"]
     if not want and not path:
         return []
@@ -410,7 +424,9 @@ def _control_cards(exp, path):
                 errs.append(err("premise_unknown", at, "전제 주장이 없다"))
             if c["case_id"] not in exp.ev["data"]["cases"]:
                 errs.append(err("case", at, "이 실험의 사례가 아니다"))
-            if "RUN-" in body_text(c):
+            if c["control_kind"] == "duplicate" and c.get("duplicate_of") not in known:
+                errs.append(err("duplicate_of", at, "원본 가설(RUN-…#H…)이 이 실험에 없다"))
+            if identifier_scan([{"type": "token", "value": r} for r in exp.runs], card_text(c)):
                 errs.append(err("run_id_in_body", at, "실행 ID를 쓸 수 없다"))
     if errs:
         raise Rejection("control_cards", "보정용 카드가 계약과 맞지 않는다", errs, subject=exp.id)
@@ -453,7 +469,7 @@ def unblind(v, eid):
     if exp.state != "ADJUDICATED":
         more = ". 빠진 기록: " + ", ".join(missing_records(exp) + ["adjudication"]) if exp.state == "SEALED" else ""
         raise Rejection("state", f"해제할 수 없는 상태: {exp.state}{more}", subject=eid)
-    if not decided(v, "unblind_approval", eid):
+    if not decided(v, "unblind_approval", eid, after=exp.adjudication["seq"]):
         raise Rejection("approval_missing", "해제 승인 기록이 없다", subject=eid)
     require_anchor(v, exp.adjudication["seq"], "판정 기록")
     v.commit("exp.unblinded", eid, {}, actor="operator")

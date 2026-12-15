@@ -97,18 +97,11 @@ def check_claims(claims, at, snapshots, rule):
                 errs.append(err("premise_unknown", p + "/premises", f"{c['claim_id']}: 전제 주장이 없다"))
         for k, e in enumerate(ev):
             errs += check_citation(e, f"{p}/evidence/{k}", snapshots, rule, c["claim_id"])
-    state = {}
-
-    def cyc(x):
-        if state.get(x) == 1:
-            return True
-        if state.get(x) == 2 or x not in graph:
-            return False
-        state[x] = 1
-        r = any(cyc(y) for y in graph[x])
-        state[x] = 2
-        return r
-    if any(cyc(x) for x in list(graph)):
+    left = {k: {p for p in pre if p in graph} for k, pre in graph.items()}
+    while ready := [k for k, pre in left.items() if not pre & set(left)]:
+        for k in ready:
+            del left[k]
+    if left:
         errs.append(err("premise_cycle", at, "전제가 순환한다"))
     return errs
 
@@ -136,13 +129,18 @@ def _fields(values, spec, at):
     return errs
 
 
-def check_hypothesis_content(h, at, form, snapshots, rule):
+def card_text(h):
+    """평가 카드에 보이는 모든 글."""
+    return "\n".join([body_text(h), *(e["quote"] for c in h["claims"] for e in c.get("evidence", []))])
+
+
+def check_hypothesis_content(h, at, form, snapshots, rule, run_ids):
     errs = _fields(h["body"], form["fields"], at + "/body")
     errs += _fields(h["human_social_impact"], form["impact_items"], at + "/human_social_impact")
     if len(h["title"]) > form["title_max_chars"]:
         errs.append(err("too_long", at + "/title", f"{form['title_max_chars']}자를 넘는다"))
-    if re.search(r"RUN-\d{4,}", body_text(h)):
-        errs.append(err("run_id_in_body", at, "제목·본문·주장에 실행 ID를 쓸 수 없다"))
+    if identifier_scan([{"type": "token", "value": r} for r in run_ids], card_text(h)):
+        errs.append(err("run_id_in_body", at, "제목·본문·주장·인용에 실행 ID(이 실험의 것과 같은 문자열)를 쓸 수 없다"))
     return errs + check_claims(h["claims"], at + "/claims", snapshots, rule)
 
 
@@ -167,7 +165,8 @@ def check_submission(obj, ctx):
     if len(set(ids)) != len(ids):
         errs.append(err("duplicate_id", "/hypotheses", "가설 ID 중복"))
     for i, h in enumerate(hyps):
-        errs += check_hypothesis_content(h, f"/hypotheses/{i}", ctx["form"], ctx["snapshots"], ctx["rule"])
+        errs += check_hypothesis_content(h, f"/hypotheses/{i}", ctx["form"], ctx["snapshots"], ctx["rule"],
+                                         ctx["run_ids"])
     if len(hyps) > ctx["stage"]["candidate_cap"]:
         errs.append(err("too_many", "/hypotheses", f"후보 상한 {ctx['stage']['candidate_cap']}개를 넘는다"))
     if obj["generated_candidates"] < len(hyps):

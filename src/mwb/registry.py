@@ -3,12 +3,16 @@ import unicodedata
 from pathlib import Path
 
 from .contract import Contracts, err, identifier_scan
-from .util import Rejection, UsageError, decode_text, pretty, read_json, same_or_under, sha256, sha_file, strict_json
+from .util import Rejection, UsageError, decode_text, fold, pretty, read_json, same_or_under, sha256, sha_file, strict_json
 
 SPEC_KINDS = ("operator", "refutation", "instruction", "procedure", "form", "rubric", "vocabulary", "quote_rule",
               "identifier_list")
 DECISION_KINDS = ("spec_approval", "spec_review", "prereg_approval", "unblind_approval", "external_transfer",
-                  "invalid_run", "deviation", "correction", "source_deletion", "vault_restored", "continuation")
+                  "result_judgment", "invalid_run", "deviation", "correction", "source_deletion", "vault_restored", "continuation")
+RESULTS = ("Supported", "Contradicted", "Inconclusive", "Invalid Test")
+# 명세가 누구의 패킷에 들어가는가. 그 사람에게 보이면 안 되는 식별자를 등록할 때 검사한다
+AUDIENCES = {"form": ("baseline", "method"), "rubric": ("evaluator",), "operator": ("method",), "refutation": ("method",),
+             "vocabulary": ("method",)}
 CONTINUATION = ("CONTINUE", "PIVOT", "SIMPLIFY", "PAUSE", "TERMINATE")
 
 
@@ -91,7 +95,7 @@ def bundle_changed(v, bid):
 
 
 def snapshots(v, bid):
-    return {s["source_id"]: v.path(f"evidence/{s['source_id']}/snapshot.txt").read_bytes().decode("utf-8")
+    return {s["source_id"]: v.bytes(f"evidence/{s['source_id']}/snapshot.txt").decode("utf-8")
             for s in v.json(f"bundles/{bid}.json")["sources"]}
 
 
@@ -115,12 +119,13 @@ def spec_register(v, path):
         prose = (path.parent / spec["prose"]).resolve()
         if not same_or_under(prose, root) or not prose.is_file():
             raise Rejection("prose", "산문 파일이 프로젝트 안에 없다", subject=ref)
-        data = prose.read_bytes()
-        blobs[prose.relative_to(root).as_posix()] = data
-        audience = spec["body"].get("audience", "method")
-        hits = identifier_scan(_identifier_groups(v)[audience], decode_text(data))
+        blobs[prose.relative_to(root).as_posix()] = prose.read_bytes()
+    seen = "\n".join([decode_text(b) for r, b in blobs.items() if not r.endswith(".json")]
+                     + ([spec["title"], pretty(spec["body"]).decode()] if kind in AUDIENCES else []))
+    for audience in AUDIENCES.get(kind, (spec["body"]["audience"],) if kind == "instruction" else ()):
+        hits = identifier_scan(identifier_groups(v)[audience], seen)
         if hits:
-            raise Rejection("identifier", "지시문에 상대 비교군이나 실험 설계를 드러내는 식별자가 있다: "
+            raise Rejection("identifier", "패킷에 들어갈 글에 상대 비교군이나 실험 설계를 드러내는 식별자가 있다: "
                             + ", ".join(hits), subject=ref)
     if kind == "procedure":
         bad = procedure_errors(spec["body"]["stages"])
@@ -139,7 +144,7 @@ def spec_register(v, path):
     return ref
 
 
-def _identifier_groups(v):
+def identifier_groups(v):
     """등록된 가장 최근의 금칙 목록. 없으면 프로젝트의 파일."""
     regs = [e for e in v.of("spec.registered") if e["data"]["kind"] == "identifier_list"]
     if regs:
@@ -152,7 +157,7 @@ def load_spec(v, ref):
     if not e:
         raise Rejection("spec_unknown", f"등록되지 않은 명세: {ref}")
     spec = v.json(next(r for r in e["files"] if r.endswith(".json")))
-    spec["prose_text"] = decode_text(v.path(f"specs/{ref}/{Path(spec['prose']).name}").read_bytes()) \
+    spec["prose_text"] = decode_text(v.bytes(f"specs/{ref}/{Path(spec['prose']).name}")) \
         if spec["prose"] else ""
     return spec
 
@@ -162,7 +167,7 @@ def procedure_errors(stages):
     errs, level = [], {}
     for i, s in enumerate(stages):
         at = f"/stages/{i}"
-        if s["stage_id"] in level:
+        if fold(s["stage_id"]) in {fold(x) for x in level}:
             errs.append(err("duplicate_id", at, "단계 ID 중복"))
         if any(d not in level for d in s["input_stages"]):
             errs.append(err("order", at, "앞에 나온 단계만 입력으로 쓸 수 있다(반복 불가)"))
@@ -214,14 +219,25 @@ def decide(v, kind, target, text, rationale, by, rule=None, reviewer=None, same_
             raise Rejection("target", f"현재 판본은 {exp.ref}이다")
     elif kind == "unblind_approval":
         is_ref = True
-        Exp(v, target)
+        if Exp(v, target).state != "ADJUDICATED":
+            raise Rejection("state", "판정 기록이 수락된 뒤에만 해제를 승인할 수 있다")
+    elif kind == "result_judgment":
+        is_ref = True
+        exp = Exp(v, target)
+        if exp.state != "UNBLINDED" or exp.rec.get("confirmatory", {}).get("decision_rule", {}).get("type") != "narrative":
+            raise Rejection("state", "서술 규칙을 사전등록한 확증적 실험을 해제한 뒤에만 쓸 수 있다")
+        if not text.startswith(RESULTS):
+            raise UsageError("내용은 " + " / ".join(RESULTS) + " 가운데 하나로 시작한다")
     elif kind == "invalid_run":
         is_ref = True
         exp = Exp(v, find_run(v, target))
         if exp.state in ("UNBLINDED", "ABORTED", "INVALID"):
             raise Rejection("state", "해제되거나 종료된 실험의 실행은 무효로 할 수 없다. 일탈(deviation)로 기록한다")
-        if rule not in {r["id"] for r in exp.rec["invalidation_rules"]}:
+        kinds = {r["id"]: r["kind"] for r in exp.rec["invalidation_rules"]}
+        if rule not in kinds:
             raise Rejection("rule", "사전등록에 있는 무효 규칙의 ID를 인용해야 한다")
+        if kinds[rule] != "operator_judged":
+            raise Rejection("rule_kind", "기계 판정 규칙은 Workbench만 적용한다. 운영자는 operator_judged 규칙을 인용한다")
     elif kind == "source_deletion":
         is_ref = True
         if not v.last("source.added", subject=target):
@@ -237,8 +253,9 @@ def decide(v, kind, target, text, rationale, by, rule=None, reviewer=None, same_
     return did
 
 
-def decided(v, kind, target):
-    return any(e["data"]["kind"] == kind and e["data"]["target"] == target for e in v.of("decision.recorded"))
+def decided(v, kind, target, after=0):
+    return any(e["data"]["kind"] == kind and e["data"]["target"] == target and e["seq"] > after
+               for e in v.of("decision.recorded"))
 
 
 def anchor_declare(v, value, medium):

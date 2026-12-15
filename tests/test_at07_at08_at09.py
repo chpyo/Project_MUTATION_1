@@ -80,8 +80,9 @@ def test_changed_packet_input_is_flagged_and_excluded(w):
     """FR-47과 기계 판정 무효 규칙(INV-2)."""
     w.ready()
     run = issue_arm(w, "armG")
+    g = w.good()
     (w.live / "in/evidence/index.json").write_text("[]")
-    w.submit()
+    w.submit(g)
     assert w.v.last("packet.input_changed")["data"]["paths"] == ["in/evidence/index.json"]
     w.run_all()
     w.seal()
@@ -94,6 +95,10 @@ def test_changed_packet_input_is_flagged_and_excluded(w):
     assert s["union"]["all"][0]["n_a"] == 2 and s["has_baseline"] is False
     text = (w.vault_dir / "derived/EXP-0001/report.md").read_text("utf-8")
     assert "기준선 없음 — 해석 불가" in text and "이 실험에는 기준선이 없다" in text
+    # 다른 절도 같은 실행 집합을 쓴다(리뷰 C-H2): 기준군의 가설은 4개가 아니라 2개
+    assert "| mechanistic_validity | armG | 조건부 성립 4 |" in text and "유효 실행 수가 다르다" in text
+    rows = [r.split(",") for r in (w.vault_dir / "derived/EXP-0001/cards.csv").read_text("utf-8").splitlines()[2:]]
+    assert sorted(r[7] for r in rows if r[1] == run) == ["0", "0"] and all(r[7] == "1" for r in rows if r[1] != run)
 
 
 # ------------------------------------------------------------------ AT-07: 변조

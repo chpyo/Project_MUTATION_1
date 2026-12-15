@@ -257,8 +257,8 @@ def run(argv):
         return USAGE, [], [f"오류: {e}"]
     except Rejection as r:
         return REJECTED, [], [f"거부({r.code}): {r.message}"]
-    except FileNotFoundError as e:
-        return USAGE, [], [f"오류: 파일이 없다: {Path(e.filename or '').name}"]
+    except OSError as e:
+        return USAGE, [], [f"오류: 파일을 쓰거나 읽을 수 없다: {Path(str(e.filename or '')).name} ({e.strerror or type(e).__name__})"]
 
 
 def main(argv=None):

@@ -189,6 +189,7 @@ class World:
     def good(self, n=2):
         """열린 패킷에 맞는 올바른 제출물."""
         run, stage = self.ids()
+        self.src = {i["title"].split()[-1]: i["source_id"] for i in json.loads((self.live / "in/evidence/index.json").read_bytes())}
         brief = (self.live / "BRIEF.md").read_text("utf-8")
         assert run in brief
         schema = json.loads((self.live / "contract.schema.json").read_bytes())

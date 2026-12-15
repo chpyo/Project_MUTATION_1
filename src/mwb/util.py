@@ -73,6 +73,11 @@ def canon(obj) -> bytes:
                       allow_nan=False).encode("utf-8")
 
 
+def fold(rel: str) -> str:
+    """대소문자와 유니코드 형태를 구분하지 않는 파일 시스템에서 같은 이름인지 비교하는 열쇠."""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", rel).casefold())
+
+
 def pretty(obj) -> bytes:
     return (json.dumps(obj, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 

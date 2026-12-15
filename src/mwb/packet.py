@@ -11,7 +11,7 @@ from pathlib import Path
 from .contract import changes_outside, check_submission, err, warnings
 from .experiment import Exp
 from .registry import contracts, decided, require_anchor, snapshots
-from .util import (Rejection, UsageError, is_reparse, pretty, read_json, remove_tree, same_or_under, sha256, sha_file,
+from .util import (Rejection, UsageError, fold, is_reparse, pretty, read_json, remove_tree, same_or_under, sha256, sha_file,
                    strict_json, walk_files)
 
 INSTRUCTION_FILES = ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "AGENTS.override.md")
@@ -143,7 +143,7 @@ def collect(v, ev):
     d = ev["data"]
     folder = v.packet_root / d["token"]
     allowed = OUT_ALLOWED["eval" if is_eval(ev) else "run"]
-    keep, refused, listing = {}, [], {}
+    keep, refused, listing, names = {}, [], {}, set()
     for rel, kind in walk_files(folder) if folder.is_dir() else ():
         size = (folder / rel).stat().st_size if kind == "file" else 0
         reason = None
@@ -153,16 +153,19 @@ def collect(v, ev):
             reason = "허용되지 않은 이름"
         elif size > (OUT_MAX_BYTES if rel.startswith("out/") else PACKET_FILE_MAX_BYTES):
             reason = "크기 초과"
+        elif fold(rel) in names:
+            reason = "이름이 겹침(대소문자·유니코드 형태만 다름)"
         if reason:
             refused.append({"path": rel, "reason": reason, "bytes": size})
         else:
+            names.add(fold(rel))
             keep[rel] = folder / rel
             listing[rel] = sha_file(folder / rel)
-    changed = sorted(r for r in set(listing) | set(d["packet_files"])
-                     if not r.startswith("out/") and listing.get(r) != d["packet_files"].get(r))
+    changed = sorted(r for r, h in d["packet_files"].items() if listing.get(r) != h)
+    added = sorted(r for r in listing if not r.startswith("out/") and r not in d["packet_files"])
     if changed and not any(e["data"]["token"] == d["token"] for e in v.of("packet.input_changed")):
         v.commit("packet.input_changed", ev["subject"], {"token": d["token"], "paths": changed})
-    v.commit("packet.collected", ev["subject"], {"token": d["token"], "refused": refused},
+    v.commit("packet.collected", ev["subject"], {"token": d["token"], "refused": refused, "added": added},
              {f"{d['vault_dir']}/collected/{r}": p for r, p in keep.items()})
     if folder.is_dir():
         _discard(folder)
@@ -250,7 +253,7 @@ def run_packet_files(v, exp, run_id, st):
     sources = stage_sources(exp, run_id, st)
     for d in st["input_stages"]:
         acc = exp.stage_info(run_id, d)["accepted"]
-        files[f"in/stages/{d}.json"] = v.path(next(x for x in acc["files"] if x.endswith("/submission.json"))).read_bytes()
+        files[f"in/stages/{d}.json"] = v.bytes(next(x for x in acc["files"] if x.endswith("/submission.json")))
     b = arm["budget"]
     files["BRIEF.md"] = (
         f"# 과업\n\n- 실행 ID: `{run_id}` / 단계 ID: `{st['stage_id']}`\n"
@@ -323,11 +326,13 @@ def run_submit(v, profile_path, session_logs=()):
         raise Rejection("no_live_packet", "제출을 기다리는 실행 패킷이 없다. 수락된 제출은 다시 낼 수 없다")
     d, run_id = ev["data"], ev["subject"]
     exp = Exp(v, d["experiment"])
+    if exp.state != "RUNNING":
+        raise Rejection("state", f"{exp.state} 상태의 실험에는 제출할 수 없다. `mwb run close`로 패킷을 회수한다", subject=run_id)
     profile = read_json(profile_path)
     bad = contracts(v).errors("profile", profile)
     if bad:
         raise UsageError("실행 프로파일 보고가 계약과 맞지 않는다: " + "; ".join(f"{b['pointer']} {b['message']}" for b in bad))
-    logs = {Path(p).name: Path(p) for p in session_logs}
+    logs = {fold(Path(p).name): Path(p) for p in session_logs}
     if len(logs) != len(session_logs) or any(not p.is_file() or is_reparse(p) for p in logs.values()):
         raise UsageError("세션 기록 파일이 없거나 이름이 겹친다")
     raw = read_out(v, ev, "submission.json")
@@ -346,7 +351,8 @@ def run_submit(v, profile_path, session_logs=()):
         errs, phase = check_submission(obj, {
             "contracts": exp.contracts, "run_id": run_id, "stage": st, "form": exp.spec(exp.rec["form"])["body"],
             "snapshots": snapshots(v, exp.bundle(exp.runs[run_id]["case_id"])),
-            "rule": exp.spec(exp.rec["quote_rule"])["body"], "sources": stage_sources(exp, run_id, st)})
+            "rule": exp.spec(exp.rec["quote_rule"])["body"], "sources": stage_sources(exp, run_id, st),
+            "run_ids": list(exp.runs)})
     except Rejection as r:
         errs, phase = [err(r.code, "/", r.message)], r.code
     if errs:
@@ -369,7 +375,7 @@ def run_submit(v, profile_path, session_logs=()):
     notes = read_out(v, ev, "notes.md")
     if notes is not None:
         files[f"{base}/notes.md"] = notes
-    files.update({f"{base}/session/{n}": p for n, p in logs.items()})
+    files.update({f"{base}/session/{p.name}": p for p in logs.values()})
     v.commit("submission.accepted", run_id, data, files)
     collect(v, ev)
     return run_id, d["stage"], data

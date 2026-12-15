@@ -7,11 +7,12 @@ import json
 import os
 import secrets
 import sys
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__
-from .util import (CANON_RULE, Rejection, UsageError, canon, code_sha, normalize, pretty, remove_tree, same_or_under,
+from .util import (CANON_RULE, Rejection, UsageError, canon, code_sha, fold, normalize, pretty, remove_tree, same_or_under,
                    sha256, sha_file, strict_json, walk_files)
 
 ZERO = "0" * 64
@@ -82,9 +83,30 @@ def pid_alive(pid: int) -> bool:
         return True
 
 
+def pid_started(pid: int):
+    """프로세스의 시작 시각(비교용 정수). 알 수 없으면 None. 재부팅 뒤 번호가 재사용된 경우를 가려낸다."""
+    if sys.platform == "win32":
+        import ctypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype = ctypes.c_void_p
+        h = k.OpenProcess(0x1000, False, pid)
+        if not h:
+            return None
+        t = [ctypes.c_ulonglong() for _ in range(4)]
+        ok = k.GetProcessTimes(ctypes.c_void_p(h), *(ctypes.byref(x) for x in t))
+        k.CloseHandle(ctypes.c_void_p(h))
+        return t[0].value if ok else None
+    try:
+        return int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 def check_line(line: bytes, seq: int, prev: str):
     """사건 한 줄을 검사하고 사건을 돌려준다. 틀리면 ValueError."""
     ev = strict_json(line)
+    if not isinstance(ev, dict) or not {"kind", "subject", "data", "files", "tx", "wb", "ts"} <= set(ev):
+        raise ValueError("사건의 형태가 아니다")
     body = {k: v for k, v in ev.items() if k != "hash"}
     if canon(ev) != line:
         raise ValueError("정규화된 형태가 아니다")
@@ -101,12 +123,14 @@ class Vault:
         self.ledger = self.root / "ledger" / "events.jsonl"
         self.lock_path = self.root / "ledger" / "lock.json"
         self.writable = False
-        self._events = None
+        self._events, self._files, self._files_at = None, {}, -1
         if not self.ledger.exists():
             raise UsageError(f"Vault가 아니다: {self.root}")
-        cfg = json.loads((self.root / "vault.json").read_bytes())
-        self.project = Path(cfg["project_root"])
-        self.packet_root = Path(cfg["packet_root"])
+        try:
+            cfg = json.loads((self.root / "vault.json").read_bytes())
+            self.project, self.packet_root = Path(cfg["project_root"]), Path(cfg["packet_root"])
+        except (OSError, ValueError, KeyError, TypeError):
+            raise UsageError("vault.json을 읽을 수 없다. 백업에서 되돌린다") from None
 
     # ------------------------------------------------------------ 생성
     @classmethod
@@ -168,8 +192,17 @@ class Vault:
     def path(self, rel):
         return self.root / rel
 
+    def bytes(self, rel):
+        """기록 파일을 읽는다. 원장의 해시와 다르면 쓰지 않는다."""
+        if self._files_at != len(self.events):
+            self._files, self._files_at = self.recorded_files(), len(self.events)
+        data = self.path(rel).read_bytes()
+        if self._files.get(rel) != sha256(data):
+            raise UsageError(f"기록 파일이 원장과 다르다: {rel}. `mwb verify`로 확인하고 백업에서 되돌린다")
+        return data
+
     def json(self, rel):
-        return strict_json(self.path(rel).read_bytes())
+        return strict_json(self.bytes(rel))
 
     def recorded_files(self):
         """원장이 아는 파일. 같은 경로는 한 번만 기록된다."""
@@ -205,14 +238,18 @@ class Vault:
 
     def commit(self, kind, subject, data, files=None, existing=None, actor="workbench"):
         """files: {상대 경로: bytes 또는 복사할 Path}. existing: 이미 제자리에 있는 파일의 해시."""
-        files = files or {}
+        given, files = files or {}, {}
+        known = {fold(r): r for r in self.recorded_files()} if given else {}
+        for rel, src in given.items():
+            rel = unicodedata.normalize("NFC", rel)
+            if fold(rel) in known:  # NTFS는 대소문자를 구분하지 않는다
+                raise Rejection("path_conflict", f"이미 있는 기록과 이름이 겹친다: {known[fold(rel)]}")
+            known[fold(rel)] = rel
+            files[rel] = src
         tx = secrets.token_hex(8)
         shas = dict(existing or {})
         stage = self.root / "tmp" / tx
-        known = self.recorded_files() if files else {}
         for rel, src in files.items():
-            if rel in known:
-                raise RuntimeError(f"이미 기록된 경로: {rel}")
             dst = stage / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             data_bytes = src if isinstance(src, bytes) else Path(src).read_bytes()
@@ -344,7 +381,7 @@ class _Writing:
         self.v, self.break_stale = vault, break_stale
 
     def __enter__(self):
-        me = canon({"pid": os.getpid(), "ts": now_utc()})
+        me = canon({"pid": os.getpid(), "started": pid_started(os.getpid()), "ts": now_utc()})
         for attempt in (1, 2):
             try:
                 fd = os.open(self.v.lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0))
@@ -353,10 +390,12 @@ class _Writing:
                 break
             except FileExistsError:
                 try:
-                    pid = int(json.loads(self.v.lock_path.read_bytes())["pid"])
-                except (ValueError, KeyError, FileNotFoundError, PermissionError):
-                    pid = -1
-                if pid_alive(pid):
+                    lock = json.loads(self.v.lock_path.read_bytes())
+                    pid, started = int(lock["pid"]), lock.get("started")
+                except (ValueError, KeyError, TypeError, FileNotFoundError, PermissionError):
+                    pid, started = -1, None
+                # 번호가 재사용됐으면 시작 시각이 다르다. 남의 프로세스라 시각을 읽을 수 없는 경우도 mwb가 아니다
+                if pid_alive(pid) and (started is None or pid_started(pid) == started):
                     raise UsageError(f"다른 쓰기 명령이 진행 중이다(프로세스 {pid})") from None
                 if not self.break_stale or attempt == 2:
                     raise UsageError("죽은 프로세스의 잠금이 남아 있다. 진행 중인 mwb 명령이 없음을 확인하고 "

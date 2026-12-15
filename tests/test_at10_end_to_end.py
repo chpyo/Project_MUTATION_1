@@ -77,6 +77,9 @@ def test_full_flow_with_injected_errors(w):
     assert len(pairs) == 2 * 6
     same = {p[2]: int(p[6]) + int(p[7]) for p in pairs if p[0] == "J2" and p[2] == p[3]}
     assert same == {"armG": 3, "armK": 6}
+    got = {(r["a"], r["b"]): (r["kind"], r["pairs"], r["different"]) for r in s["pairs"] if r["judge"] == "J2"}
+    assert got[("armG", "armG")] == ("기준선", 1, "중앙 3 (범위 3~3)") and got[("armK", "armK")] == ("기준선", 1, "중앙 6 (범위 6~6)")
+    assert got[("armG", "armK")][:2] == ("비교", 4)
     # 보고서의 항목
     assert text.split("\n")[2].startswith("> **시험용 — 연구 기록 아님.**")
     for h in ("## 1. 이 결과를 읽기 전에", "## 3. 적격 관계", "### 3.3 실행 쌍별 차이와 기준선", "### 3.4 중대한 해악 표시", "## 4. 운영자 판단을 반영한 결과",

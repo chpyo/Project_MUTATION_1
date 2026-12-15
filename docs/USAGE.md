@@ -1,0 +1,183 @@
+# mwb 사용 안내
+
+`mwb`는 비교 실험의 조건을 고정하고, 에이전트에게 줄 작업 폴더(패킷)를 만들고, 돌아온 결과를 검사하고, 맹검 평가를 모아 집계한다. 모델을 호출하지 않고 네트워크를 쓰지 않는다.
+
+**지금 쓸 수 있는 범위:** 가상 자료. 실제 기업 자료, 실제 에이전트 세션, 실제 비교 실험은 각각 [선행 조건](DECISIONS_REQUIRED.md)이 남아 있다.
+
+## 설치
+
+프로젝트 폴더에서 한 번만 한다. 시스템 전역에는 아무것도 설치하지 않는다.
+
+```powershell
+python -m venv .venv
+```
+
+```powershell
+.venv\Scripts\python -m pip install -e ".[test]"
+```
+
+이후 `.venv\Scripts\mwb`로 실행한다. 아래에서는 `mwb`로 줄여 쓴다.
+
+Vault 폴더는 `--vault <폴더>`로 주거나 환경 변수로 정한다.
+
+```powershell
+$env:MWB_VAULT = "C:\원하는\위치\vault"
+```
+
+막히면 `mwb status`를 친다. 지금 상태와 다음에 칠 명령을 알려 준다.
+
+## 흐름
+
+### 1. Vault
+
+```powershell
+mwb init --project C:\Users\chpyo\Project_MUTATION --packet-root C:\원하는\위치\packets
+```
+
+Vault와 패킷 폴더는 프로젝트 밖에 있어야 하고, 패킷 폴더의 상위 어디에도 `AGENTS.md`·`CLAUDE.md`·`.git`이 없어야 한다.
+
+### 2. 사례와 자료
+
+```powershell
+mwb case add --name "가상 기업" --usage evaluation --stage V0 --test-data
+```
+
+```powershell
+mwb source add --meta meta.json --original 원본파일 --snapshot 본문.txt
+```
+
+```powershell
+mwb bundle freeze --case CASE-0001 --sources SRC-0001,SRC-0002
+```
+
+- `--usage`는 `development`(명세를 다듬는 데 쓰는 사례)나 `evaluation`(평가용)이다. 평가용 사례는 결과를 본 뒤 등록한 명세로 다시 평가할 수 없다.
+- `meta.json`의 항목은 [source_meta.schema.json](../method/contracts/source_meta.schema.json)에 있다. `--snapshot`은 원본에서 뽑은 UTF-8 텍스트이고 인용 검사의 기준이 된다.
+- 묶음에는 `public` 등급만 들어간다.
+
+### 3. 명세
+
+```powershell
+mwb spec register fixtures\method\OP-04.json
+```
+
+등록한 판본마다 검토와 승인을 기록해야 사전등록에 쓸 수 있다.
+
+```powershell
+mwb decide --kind spec_review --target OP-04@0.1.0 --reviewer ai_session --same-session yes --text "검토함" --rationale "..." --by "이름"
+```
+
+```powershell
+mwb decide --kind spec_approval --target OP-04@0.1.0 --text "승인" --rationale "..." --by "이름"
+```
+
+### 4. 사전등록
+
+```powershell
+mwb exp prereg prereg.json
+```
+
+항목은 [prereg.schema.json](../method/contracts/prereg.schema.json)에 있다. 빠진 항목은 모두 알려 주고, 기본값으로 채우지 않는다. 시험에 쓰는 예는 [tests/world.py](../tests/world.py)의 `prereg_obj`다.
+
+```powershell
+mwb decide --kind prereg_approval --target EXP-0001/v1 --text "승인" --rationale "..." --by "이름"
+```
+
+### 5. 고정점 — 사전등록, 봉인, 판정 뒤마다
+
+```powershell
+mwb anchor
+```
+
+출력된 해시 한 줄을 **이 PC 밖**에 남긴다(종이, 휴대전화 사진 등). 그다음 남겼다고 선언한다.
+
+```powershell
+mwb anchor --declared <해시> --medium "공책 3쪽"
+```
+
+이것이 없으면 원장 끝부분이 지워져도 알 수 없다. 실제로 남겼는지는 프로그램이 확인하지 못한다.
+
+### 6. 실행 — 남은 실행이 없을 때까지 반복
+
+```powershell
+mwb run issue EXP-0001
+```
+
+알려 준 폴더에서 새 세션을 열고 `START.md`대로 한다. 세션이 `out\submission.json`을 쓰면:
+
+```powershell
+mwb run submit --profile profile.json --session-log 세션기록.jsonl
+```
+
+- `profile.json`은 실제로 쓴 모델·도구·사용량의 보고다([profile.schema.json](../method/contracts/profile.schema.json)). 값마다 `observed` / `self-reported` / `unknown`을 붙인다. `--session-log`는 선택이다.
+- 거부되면 이유가 나온다. 한도 안에서 같은 폴더의 파일을 고쳐 다시 낸다.
+- 세션이 죽었거나 포기하면 아래를 친다. 같은 단계를 한도 안에서 다시 발급할 수 있다.
+
+```powershell
+mwb run close --reason session_error --note "설명"
+```
+
+### 7. 봉인과 평가
+
+```powershell
+mwb exp seal EXP-0001
+```
+
+(보정용 카드를 사전등록했으면 `--control-cards 파일`을 붙인다.) 고정점을 남긴 뒤 역할마다:
+
+```powershell
+mwb eval issue EXP-0001 --role assessor --slot A1
+```
+
+```powershell
+mwb eval submit EXP-0001 --role assessor --slot A1
+```
+
+역할은 `assessor`, `adversarial`, `cluster`, `operator_review`(slot 없음)다. 평가자는 폴더의 `template.json`을 채워 `out\record.json`에 쓴다. 마지막으로 운영자가 판정 기록을 낸다.
+
+```powershell
+mwb eval submit EXP-0001 --role adjudication --file 판정.json
+```
+
+### 8. 해제와 보고
+
+고정점을 남긴 뒤:
+
+```powershell
+mwb decide --kind unblind_approval --target EXP-0001 --text "승인" --rationale "..." --by "이름"
+```
+
+```powershell
+mwb exp unblind EXP-0001
+```
+
+```powershell
+mwb exp report EXP-0001
+```
+
+보고서는 Vault의 `derived\EXP-0001\report.md`다. 1절(읽기 전에)을 건너뛰지 않는다.
+
+## 점검과 백업
+
+```powershell
+mwb verify --anchor <가장 최근에 남긴 해시>
+```
+
+백업은 Vault 폴더를 통째로 다른 디스크에 복사하고, 복사본에 위 명령을 실행해 확인한다. 되돌린 뒤에는 `mwb decide --kind vault_restored`로 기록한다.
+
+## 문제가 생기면
+
+| 메시지 | 할 일 |
+| --- | --- |
+| 다른 쓰기 명령이 진행 중이다 | 그 명령이 끝나기를 기다린다 |
+| 죽은 프로세스의 잠금이 남아 있다 | 돌고 있는 mwb가 없음을 확인하고 같은 명령에 `--break-stale-lock`을 `mwb` 바로 뒤에 붙인다 |
+| 원장이 손상되었다 | 쓰지 말고 백업에서 되돌린다. 쓰다 만 마지막 줄은 저절로 정리되므로 이 메시지가 나오지 않는다 |
+| 패킷은 Vault에 보관했지만 폴더를 지우지 못했다 | 그 폴더에서 연 세션을 닫고 다음 명령을 실행한다 |
+| 사전등록한 입력이 바뀌었다 | 명세 파일을 되돌리거나, 바꾸려면 새 판본으로 새 실험을 등록한다 |
+
+## 시험
+
+```powershell
+.venv\Scripts\python -m pytest -q
+```
+
+전체에 약 7분 걸린다. 가상 자료만 쓰고 임시 폴더에서 돈다.
