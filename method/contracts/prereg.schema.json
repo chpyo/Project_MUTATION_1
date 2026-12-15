@@ -1,0 +1,642 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mutation/prereg",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": "mutation.prereg/0.2"
+  },
+  "parent_experiment": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "kind": {
+   "enum": [
+    "exploratory",
+    "confirmatory"
+   ]
+  },
+  "validation_stage": {
+   "enum": [
+    "V0",
+    "V1",
+    "V2"
+   ]
+  },
+  "question": {
+   "type": "string",
+   "minLength": 1
+  },
+  "cases": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "pattern": "^CASE-[0-9]{4,}$"
+     },
+     "bundle_id": {
+      "type": "string",
+      "pattern": "^BND-[0-9]{4,}$"
+     }
+    },
+    "required": [
+     "case_id",
+     "bundle_id"
+    ],
+    "additionalProperties": false
+   },
+   "minItems": 1
+  },
+  "case_selection_rule": {
+   "type": "string",
+   "minLength": 1
+  },
+  "bundle_composition_rule": {
+   "type": "string",
+   "minLength": 1
+  },
+  "condition": {
+   "enum": [
+    "fixed_information",
+    "fixed_budget"
+   ]
+  },
+  "evidence_tags_in_packet": {
+   "type": "boolean"
+  },
+  "arms": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "label": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+     },
+     "role": {
+      "enum": [
+       "baseline",
+       "method"
+      ]
+     },
+     "procedure": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*@[0-9]+\\.[0-9]+\\.[0-9]+$"
+     },
+     "instruction_author": {
+      "type": "string",
+      "minLength": 1
+     },
+     "differs_from_b2": {
+      "type": "string",
+      "minLength": 1
+     },
+     "profile": {
+      "type": "object",
+      "properties": {
+       "provider": {
+        "type": "string",
+        "minLength": 1
+       },
+       "agent": {
+        "type": "string",
+        "minLength": 1
+       },
+       "agent_version": {
+        "type": "string",
+        "minLength": 1
+       },
+       "model": {
+        "type": "string",
+        "minLength": 1
+       },
+       "effort": {
+        "type": "string",
+        "minLength": 1
+       },
+       "tools": {
+        "type": "string",
+        "minLength": 1
+       },
+       "network": {
+        "type": "string",
+        "minLength": 1
+       },
+       "start_mode": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "required": [
+       "provider",
+       "agent",
+       "agent_version",
+       "model",
+       "effort",
+       "tools",
+       "network",
+       "start_mode"
+      ],
+      "additionalProperties": false
+     },
+     "budget": {
+      "type": "object",
+      "properties": {
+       "sessions_max": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "minutes_max": {
+        "type": "integer",
+        "minimum": 1
+       }
+      },
+      "required": [
+       "sessions_max",
+       "minutes_max"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "label",
+     "role",
+     "procedure",
+     "instruction_author",
+     "profile",
+     "budget"
+    ],
+    "additionalProperties": false
+   },
+   "minItems": 2
+  },
+  "form": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*@[0-9]+\\.[0-9]+\\.[0-9]+$"
+  },
+  "quote_rule": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*@[0-9]+\\.[0-9]+\\.[0-9]+$"
+  },
+  "identifier_list": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*@[0-9]+\\.[0-9]+\\.[0-9]+$"
+  },
+  "rubric": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*@[0-9]+\\.[0-9]+\\.[0-9]+$"
+  },
+  "replicates": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "order_seed_rule": {
+   "const": "prereg_sha256"
+  },
+  "resubmit_max": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "stage_attempt_max": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "min_valid_runs_per_arm": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "roles": {
+   "type": "object",
+   "properties": {
+    "assessors": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "slot": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]+$"
+       },
+       "kind": {
+        "enum": [
+         "ai",
+         "external"
+        ]
+       },
+       "provider": {
+        "type": "string",
+        "minLength": 1
+       },
+       "model_family": {
+        "type": "string",
+        "minLength": 1
+       },
+       "same_family_as_generator": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "slot",
+       "kind",
+       "provider",
+       "model_family",
+       "same_family_as_generator"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1
+    },
+    "adversarial": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "slot": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]+$"
+       },
+       "kind": {
+        "enum": [
+         "ai",
+         "external"
+        ]
+       },
+       "provider": {
+        "type": "string",
+        "minLength": 1
+       },
+       "model_family": {
+        "type": "string",
+        "minLength": 1
+       },
+       "same_family_as_generator": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "slot",
+       "kind",
+       "provider",
+       "model_family",
+       "same_family_as_generator"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1
+    },
+    "cluster_judges": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "slot": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]+$"
+       },
+       "kind": {
+        "enum": [
+         "ai",
+         "external"
+        ]
+       },
+       "provider": {
+        "type": "string",
+        "minLength": 1
+       },
+       "model_family": {
+        "type": "string",
+        "minLength": 1
+       },
+       "same_family_as_generator": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "slot",
+       "kind",
+       "provider",
+       "model_family",
+       "same_family_as_generator"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 2
+    },
+    "operator_review": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "assessors",
+    "adversarial",
+    "cluster_judges",
+    "operator_review"
+   ],
+   "additionalProperties": false
+  },
+  "evaluation_instructions": {
+   "type": "object",
+   "properties": {
+    "assessor": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*@[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "adversarial": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*@[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "cluster": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*@[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "operator_review": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*@[0-9]+\\.[0-9]+\\.[0-9]+$"
+    }
+   },
+   "required": [
+    "assessor",
+    "adversarial",
+    "cluster",
+    "operator_review"
+   ],
+   "additionalProperties": false
+  },
+  "min_assessors_complete": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "identifiability_probe": {
+   "type": "boolean"
+  },
+  "control_cards": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "eligibility": {
+   "type": "object",
+   "properties": {
+    "dimensions": {
+     "type": "object",
+     "minProperties": 1,
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      },
+      "minItems": 1
+     }
+    },
+    "assessor_agreement": {
+     "enum": [
+      "all",
+      "any"
+     ]
+    },
+    "adversarial_use": {
+     "enum": [
+      "none",
+      "exclude_if_refuted_flag"
+     ]
+    }
+   },
+   "required": [
+    "dimensions",
+    "assessor_agreement",
+    "adversarial_use"
+   ],
+   "additionalProperties": false
+  },
+  "analysis": {
+   "type": "object",
+   "properties": {
+    "unit": {
+     "enum": [
+      "case",
+      "run"
+     ]
+    },
+    "replicate_aggregation": {
+     "enum": [
+      "union",
+      "per_replicate"
+     ]
+    },
+    "primary_outcome": {
+     "enum": [
+      "eligible_relations",
+      "unique_vs_baseline",
+      "verdict_distribution",
+      "operations"
+     ]
+    },
+    "diversity": {
+     "enum": [
+      "undefined",
+      "cluster_count",
+      "tag_distribution:path"
+     ]
+    }
+   },
+   "required": [
+    "unit",
+    "replicate_aggregation",
+    "primary_outcome",
+    "diversity"
+   ],
+   "additionalProperties": false
+  },
+  "invalidation_rules": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1
+     },
+     "kind": {
+      "enum": [
+       "min_valid_runs",
+       "packet_input_changed",
+       "workbench_version_changed",
+       "operator_judged"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "text",
+     "kind"
+    ],
+    "additionalProperties": false
+   },
+   "minItems": 1
+  },
+  "narrative": {
+   "type": "object",
+   "properties": {
+    "clustering_guidance": {
+     "type": "string",
+     "minLength": 1
+    },
+    "disagreement_guidance": {
+     "type": "string",
+     "minLength": 1
+    },
+    "stopping_guidance": {
+     "type": "string",
+     "minLength": 1
+    },
+    "known_uncontrolled": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
+    }
+   },
+   "required": [
+    "clustering_guidance",
+    "disagreement_guidance",
+    "stopping_guidance",
+    "known_uncontrolled"
+   ],
+   "additionalProperties": false
+  },
+  "confirmatory": {
+   "type": "object",
+   "properties": {
+    "decision_rule": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "type": {
+         "const": "closed"
+        },
+        "outcome": {
+         "const": "net_eligible_relations"
+        },
+        "arm": {
+         "type": "string",
+         "minLength": 1
+        },
+        "versus": {
+         "type": "string",
+         "minLength": 1
+        },
+        "supported_if_at_least": {
+         "type": "integer"
+        },
+        "contradicted_if_at_most": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "type",
+        "outcome",
+        "arm",
+        "versus",
+        "supported_if_at_least",
+        "contradicted_if_at_most"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "type": {
+         "const": "narrative"
+        },
+        "text": {
+         "type": "string",
+         "minLength": 1
+        }
+       },
+       "required": [
+        "type",
+        "text"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "null_result_meaning": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "decision_rule",
+    "null_result_meaning"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "required": [
+  "schema",
+  "parent_experiment",
+  "kind",
+  "validation_stage",
+  "question",
+  "cases",
+  "case_selection_rule",
+  "bundle_composition_rule",
+  "condition",
+  "evidence_tags_in_packet",
+  "arms",
+  "form",
+  "quote_rule",
+  "identifier_list",
+  "rubric",
+  "replicates",
+  "order_seed_rule",
+  "resubmit_max",
+  "stage_attempt_max",
+  "min_valid_runs_per_arm",
+  "roles",
+  "evaluation_instructions",
+  "min_assessors_complete",
+  "identifiability_probe",
+  "control_cards",
+  "eligibility",
+  "analysis",
+  "invalidation_rules",
+  "narrative"
+ ],
+ "additionalProperties": false,
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "kind": {
+      "const": "confirmatory"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "confirmatory"
+    ]
+   },
+   "else": {
+    "not": {
+     "required": [
+      "confirmatory"
+     ]
+    }
+   }
+  }
+ ]
+}

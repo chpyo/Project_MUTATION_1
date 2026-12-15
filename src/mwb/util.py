@@ -18,6 +18,12 @@ class Rejection(Exception):
         self.code, self.message = code, message
         self.details = details or []
         self.subject = subject
+        self.logged = False
+
+    def mark_logged(self):
+        """이미 더 자세한 사건으로 기록했다는 표시."""
+        self.logged = True
+        return self
 
 
 class UsageError(Exception):

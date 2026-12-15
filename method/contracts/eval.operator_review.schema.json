@@ -1,0 +1,79 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mutation/eval.operator_review",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": "mutation.eval/0.2"
+  },
+  "experiment_id": {
+   "type": "string",
+   "pattern": "^EXP-[0-9]{4,}$"
+  },
+  "role": {
+   "const": "operator_review"
+  },
+  "blinded": {
+   "const": "no"
+  },
+  "items": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "anon_id": {
+      "type": "string",
+      "pattern": "^BH-[A-Z2-9]{8}$"
+     },
+     "evidence_support": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "claim_id": {
+         "type": "string",
+         "minLength": 1
+        },
+        "supports": {
+         "enum": [
+          "yes",
+          "partly",
+          "no"
+         ]
+        },
+        "note": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "claim_id",
+        "supports",
+        "note"
+       ],
+       "additionalProperties": false
+      },
+      "minItems": 0
+     },
+     "notes": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "anon_id",
+     "evidence_support",
+     "notes"
+    ],
+    "additionalProperties": false
+   },
+   "minItems": 0
+  }
+ },
+ "required": [
+  "schema",
+  "experiment_id",
+  "role",
+  "blinded",
+  "items"
+ ],
+ "additionalProperties": false
+}

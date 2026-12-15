@@ -1,0 +1,184 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mutation/spec.identifier_list",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": "mutation.spec/0.2"
+  },
+  "kind": {
+   "const": "identifier_list"
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+  },
+  "version": {
+   "type": "string",
+   "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+  },
+  "title": {
+   "type": "string",
+   "minLength": 1
+  },
+  "test_spec": {
+   "type": "boolean"
+  },
+  "author": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "human",
+      "ai_session"
+     ]
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "kind",
+    "note"
+   ],
+   "additionalProperties": false
+  },
+  "prose": {
+   "type": "null"
+  },
+  "body": {
+   "type": "object",
+   "properties": {
+    "groups": {
+     "type": "object",
+     "properties": {
+      "baseline": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "type": {
+          "enum": [
+           "token",
+           "pattern",
+           "phrase"
+          ]
+         },
+         "value": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "type",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       "minItems": 1
+      },
+      "method": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "type": {
+          "enum": [
+           "token",
+           "pattern",
+           "phrase"
+          ]
+         },
+         "value": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "type",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       "minItems": 1
+      },
+      "evaluator": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "type": {
+          "enum": [
+           "token",
+           "pattern",
+           "phrase"
+          ]
+         },
+         "value": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "type",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       "minItems": 1
+      },
+      "hypothesis_body": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "type": {
+          "enum": [
+           "token",
+           "pattern",
+           "phrase"
+          ]
+         },
+         "value": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "type",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       "minItems": 1
+      }
+     },
+     "required": [
+      "baseline",
+      "method",
+      "evaluator",
+      "hypothesis_body"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "groups"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "required": [
+  "schema",
+  "kind",
+  "id",
+  "version",
+  "title",
+  "test_spec",
+  "author",
+  "prose",
+  "body"
+ ],
+ "additionalProperties": false
+}

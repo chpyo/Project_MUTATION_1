@@ -1,0 +1,158 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mutation/submission",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": "mutation.submission/0.2"
+  },
+  "run_id": {
+   "type": "string",
+   "pattern": "^RUN-[0-9]{4,}$"
+  },
+  "stage_id": {
+   "type": "string",
+   "minLength": 1
+  },
+  "generated_candidates": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "hypotheses": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "local_id": {
+      "type": "string",
+      "pattern": "^H[0-9]+$"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1
+     },
+     "body": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "human_social_impact": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "claims": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "claim_id": {
+         "type": "string",
+         "pattern": "^C[0-9]+$"
+        },
+        "type": {
+         "enum": [
+          "observed",
+          "counter",
+          "inferred",
+          "assumed",
+          "unknown"
+         ]
+        },
+        "text": {
+         "type": "string",
+         "minLength": 1
+        },
+        "evidence": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "source_id": {
+            "type": "string",
+            "pattern": "^SRC-[0-9]{4,}$"
+           },
+           "quote": {
+            "type": "string",
+            "minLength": 1
+           },
+           "locator": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "source_id",
+           "quote"
+          ],
+          "additionalProperties": false
+         },
+         "minItems": 0
+        },
+        "premises": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "minItems": 0
+        }
+       },
+       "required": [
+        "claim_id",
+        "type",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "minItems": 1
+     },
+     "proposed_concepts": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      },
+      "minItems": 0
+     },
+     "derived_from": {
+      "type": "string",
+      "minLength": 1
+     },
+     "provenance": {
+      "type": "object",
+      "properties": {
+       "notes": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "notes"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "local_id",
+     "title",
+     "body",
+     "human_social_impact",
+     "claims",
+     "provenance"
+    ],
+    "additionalProperties": false
+   },
+   "minItems": 0
+  }
+ },
+ "required": [
+  "schema",
+  "run_id",
+  "stage_id",
+  "generated_candidates",
+  "hypotheses"
+ ],
+ "additionalProperties": false
+}

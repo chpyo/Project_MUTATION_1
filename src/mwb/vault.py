@@ -333,7 +333,8 @@ class Vault:
             elif e["kind"] == "decision.recorded" and d["target_is_ref"]:
                 refs = [d["target"]]
             bad += [f"순번 {e['seq']}: {r}" for r in refs if r not in known]
-            known.add(e["subject"])
+            if not e["kind"].endswith(".rejected"):
+                known.add(e["subject"])
             known.update(d.get("runs", []) if e["kind"] == "exp.preregistered" else [])
         return bad
 

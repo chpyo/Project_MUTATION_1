@@ -1,0 +1,189 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mutation/eval.assessor",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": "mutation.eval/0.2"
+  },
+  "experiment_id": {
+   "type": "string",
+   "pattern": "^EXP-[0-9]{4,}$"
+  },
+  "role": {
+   "const": "assessor"
+  },
+  "slot": {
+   "type": "string",
+   "minLength": 1
+  },
+  "items": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "anon_id": {
+      "type": "string",
+      "pattern": "^BH-[A-Z2-9]{8}$"
+     },
+     "dimensions": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "dimension": {
+         "type": "string",
+         "minLength": 1
+        },
+        "sub_item": {
+         "type": "string"
+        },
+        "claim_examined": {
+         "type": "string",
+         "minLength": 1
+        },
+        "supporting": {
+         "type": "string"
+        },
+        "opposing": {
+         "type": "string"
+        },
+        "conditions": {
+         "type": "string"
+        },
+        "unknowns": {
+         "type": "string"
+        },
+        "further_verification": {
+         "type": "string"
+        },
+        "verdict": {
+         "type": "string",
+         "minLength": 1
+        },
+        "evidence_level": {
+         "enum": [
+          "documentary",
+          "reality"
+         ]
+        },
+        "l3_record": {
+         "type": "string",
+         "minLength": 1
+        }
+       },
+       "required": [
+        "dimension",
+        "claim_examined",
+        "supporting",
+        "opposing",
+        "conditions",
+        "unknowns",
+        "further_verification",
+        "verdict",
+        "evidence_level"
+       ],
+       "additionalProperties": false
+      },
+      "minItems": 1
+     },
+     "novelty": {
+      "type": "object",
+      "properties": {
+       "value": {
+        "type": "string",
+        "minLength": 1
+       },
+       "basis": {
+        "type": "string",
+        "minLength": 1
+       },
+       "citation": {
+        "type": "object",
+        "properties": {
+         "source_id": {
+          "type": "string",
+          "pattern": "^SRC-[0-9]{4,}$"
+         },
+         "quote": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "source_id",
+         "quote"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "value",
+       "basis"
+      ],
+      "additionalProperties": false
+     },
+     "serious_harm": {
+      "type": "object",
+      "properties": {
+       "flag": {
+        "type": "boolean"
+       },
+       "basis": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "required": [
+       "flag",
+       "basis"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "anon_id",
+     "dimensions",
+     "novelty",
+     "serious_harm"
+    ],
+    "additionalProperties": false
+   },
+   "minItems": 0
+  },
+  "partition": {
+   "type": "object",
+   "properties": {
+    "group_1": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^BH-[A-Z2-9]{8}$"
+     },
+     "minItems": 0
+    },
+    "group_2": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^BH-[A-Z2-9]{8}$"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "group_1",
+    "group_2"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "required": [
+  "schema",
+  "experiment_id",
+  "role",
+  "slot",
+  "items"
+ ],
+ "additionalProperties": false
+}

@@ -1,0 +1,101 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mutation/eval.adversarial",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": "mutation.eval/0.2"
+  },
+  "experiment_id": {
+   "type": "string",
+   "pattern": "^EXP-[0-9]{4,}$"
+  },
+  "role": {
+   "const": "adversarial"
+  },
+  "slot": {
+   "type": "string",
+   "minLength": 1
+  },
+  "items": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "anon_id": {
+      "type": "string",
+      "pattern": "^BH-[A-Z2-9]{8}$"
+     },
+     "findings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "counterexample",
+          "hidden_premise",
+          "substitute",
+          "economic_breakpoint",
+          "harm"
+         ]
+        },
+        "description": {
+         "type": "string",
+         "minLength": 1
+        },
+        "citation": {
+         "type": "object",
+         "properties": {
+          "source_id": {
+           "type": "string",
+           "pattern": "^SRC-[0-9]{4,}$"
+          },
+          "quote": {
+           "type": "string",
+           "minLength": 1
+          }
+         },
+         "required": [
+          "source_id",
+          "quote"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "required": [
+        "kind",
+        "description"
+       ],
+       "additionalProperties": false
+      },
+      "minItems": 0
+     },
+     "refuted_flag": {
+      "type": "boolean"
+     },
+     "basis": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "required": [
+     "anon_id",
+     "findings",
+     "refuted_flag",
+     "basis"
+    ],
+    "additionalProperties": false
+   },
+   "minItems": 0
+  }
+ },
+ "required": [
+  "schema",
+  "experiment_id",
+  "role",
+  "slot",
+  "items"
+ ],
+ "additionalProperties": false
+}

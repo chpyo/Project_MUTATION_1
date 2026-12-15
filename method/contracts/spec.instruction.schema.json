@@ -1,0 +1,80 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mutation/spec.instruction",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": "mutation.spec/0.2"
+  },
+  "kind": {
+   "const": "instruction"
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+  },
+  "version": {
+   "type": "string",
+   "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+  },
+  "title": {
+   "type": "string",
+   "minLength": 1
+  },
+  "test_spec": {
+   "type": "boolean"
+  },
+  "author": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "human",
+      "ai_session"
+     ]
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "kind",
+    "note"
+   ],
+   "additionalProperties": false
+  },
+  "prose": {
+   "type": "string",
+   "minLength": 1
+  },
+  "body": {
+   "type": "object",
+   "properties": {
+    "audience": {
+     "enum": [
+      "baseline",
+      "method",
+      "evaluator"
+     ]
+    }
+   },
+   "required": [
+    "audience"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "required": [
+  "schema",
+  "kind",
+  "id",
+  "version",
+  "title",
+  "test_spec",
+  "author",
+  "prose",
+  "body"
+ ],
+ "additionalProperties": false
+}

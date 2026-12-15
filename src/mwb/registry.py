@@ -1,0 +1,257 @@
+"""사례, 원천 자료, 자료 묶음, 방법 명세, 결정 기록, 고정점. (F-01~F-03, F-13)"""
+import unicodedata
+from pathlib import Path
+
+from .contract import Contracts, err, identifier_scan
+from .util import Rejection, UsageError, decode_text, pretty, read_json, same_or_under, sha256, sha_file, strict_json
+
+SPEC_KINDS = ("operator", "refutation", "instruction", "procedure", "form", "rubric", "vocabulary", "quote_rule",
+              "identifier_list")
+DECISION_KINDS = ("spec_approval", "spec_review", "prereg_approval", "unblind_approval", "external_transfer",
+                  "invalid_run", "deviation", "correction", "source_deletion", "vault_restored", "continuation")
+CONTINUATION = ("CONTINUE", "PIVOT", "SIMPLIFY", "PAUSE", "TERMINATE")
+
+
+def contracts(v) -> Contracts:
+    return Contracts(v.project / "method" / "contracts")
+
+
+def case_add(v, name, usage, stage, test_data):
+    if usage not in ("development", "evaluation") or stage not in ("V0", "V1", "V2"):
+        raise UsageError("용도는 development/evaluation, 단계는 V0/V1/V2다")
+    cid = v.next_id("CASE", "case.added")
+    rec = {"schema": "mutation.case/0.2", "case_id": cid, "name": name, "usage": usage, "validation_stage": stage,
+           "test_data": test_data}
+    v.commit("case.added", cid, {"usage": usage, "stage": stage, "test_data": test_data},
+             {f"cases/{cid}.json": pretty(rec)}, actor="operator")
+    return cid
+
+
+def case(v, cid):
+    if not v.last("case.added", subject=cid):
+        raise Rejection("case_unknown", f"없는 사례: {cid}")
+    return v.json(f"cases/{cid}.json")
+
+
+def source_add(v, meta_path, original, snapshot):
+    meta = read_json(meta_path)
+    errs = contracts(v).errors("source_meta", meta)
+    if errs:
+        raise Rejection("source_meta", "자료 메타가 계약과 맞지 않는다", errs)
+    c = case(v, meta["case_id"])
+    if c["test_data"] != meta["test_data"]:
+        raise Rejection("test_data_mismatch", "사례와 자료의 가상 자료 표시가 다르다")
+    original = Path(original)
+    text = unicodedata.normalize("NFC", decode_text(Path(snapshot).read_bytes())).encode("utf-8")
+    if not text.strip():
+        raise Rejection("snapshot_empty", "스냅샷이 비어 있다")
+    sid = v.next_id("SRC", "source.added")
+    orig = original.read_bytes()
+    rec = dict(meta, source_id=sid, original={"stored_name": "original.bin", "original_name": original.name,
+                                              "sha256": sha256(orig)})
+    rec["snapshot"] = dict(meta["snapshot"], sha256=sha256(text))
+    v.commit("source.added", sid, {"case_id": meta["case_id"], "classification": meta["classification"],
+                                   "track": meta["collection_track"], "test_data": meta["test_data"]},
+             {f"evidence/{sid}/original.bin": orig, f"evidence/{sid}/snapshot.txt": text,
+              f"evidence/{sid}/meta.json": pretty(rec)}, actor="operator")
+    return sid
+
+
+def bundle_freeze(v, case_id, sources):
+    c = case(v, case_id)
+    if not sources or len(set(sources)) != len(sources):
+        raise Rejection("bundle_sources", "자료 목록이 비었거나 중복이 있다")
+    items, errs = [], []
+    for sid in sources:
+        e = v.last("source.added", subject=sid)
+        if not e or e["data"]["case_id"] != case_id:
+            errs.append(err("source_unknown", sid, "이 사례의 자료가 아니다"))
+            continue
+        if e["data"]["classification"] != "public":
+            errs.append(err("classification", sid, "public 등급의 자료만 묶을 수 있다"))
+        if e["data"]["test_data"] != c["test_data"]:
+            errs.append(err("test_data_mixed", sid, "가상 자료와 실제 자료를 섞을 수 없다"))
+        if any(not v.path(r).exists() or sha_file(v.path(r)) != s for r, s in e["files"].items()):
+            errs.append(err("source_changed", sid, "등록 뒤 파일이 바뀌었다"))
+        items.append({"source_id": sid, "files": e["files"]})
+    if errs:
+        raise Rejection("bundle", "묶음을 동결할 수 없다", errs)
+    bid = v.next_id("BND", "bundle.frozen")
+    v.commit("bundle.frozen", bid, {"case_id": case_id, "sources": list(sources), "test_data": c["test_data"]},
+             {f"bundles/{bid}.json": pretty({"schema": "mutation.bundle/0.2", "bundle_id": bid, "case_id": case_id,
+                                            "test_data": c["test_data"], "sources": items})}, actor="operator")
+    return bid
+
+
+def bundle_changed(v, bid):
+    """동결 뒤 바뀐 자료 파일."""
+    rec = v.json(f"bundles/{bid}.json")
+    return [r for s in rec["sources"] for r, h in s["files"].items()
+            if not v.path(r).exists() or sha_file(v.path(r)) != h]
+
+
+def snapshots(v, bid):
+    return {s["source_id"]: v.path(f"evidence/{s['source_id']}/snapshot.txt").read_bytes().decode("utf-8")
+            for s in v.json(f"bundles/{bid}.json")["sources"]}
+
+
+# ---------------------------------------------------------------- 명세
+def spec_register(v, path):
+    path = Path(path).resolve()
+    root = v.project.resolve()
+    if not same_or_under(path, root):
+        raise UsageError("명세는 프로젝트 폴더 안에 있어야 한다")
+    raw = path.read_bytes()
+    spec = strict_json(raw)
+    kind = spec.get("kind") if isinstance(spec, dict) else None
+    if kind not in SPEC_KINDS:
+        raise Rejection("spec_kind", "알 수 없는 명세 종류")
+    errs = contracts(v).errors(f"spec.{kind}", spec)
+    if errs:
+        raise Rejection("spec", "명세가 계약과 맞지 않는다", errs)
+    ref = f"{spec['id']}@{spec['version']}"
+    blobs = {path.relative_to(root).as_posix(): raw}
+    if spec["prose"]:
+        prose = (path.parent / spec["prose"]).resolve()
+        if not same_or_under(prose, root) or not prose.is_file():
+            raise Rejection("prose", "산문 파일이 프로젝트 안에 없다", subject=ref)
+        data = prose.read_bytes()
+        blobs[prose.relative_to(root).as_posix()] = data
+        audience = spec["body"].get("audience", "method")
+        hits = identifier_scan(_identifier_groups(v)[audience], decode_text(data))
+        if hits:
+            raise Rejection("identifier", "지시문에 상대 비교군이나 실험 설계를 드러내는 식별자가 있다: "
+                            + ", ".join(hits), subject=ref)
+    if kind == "procedure":
+        bad = procedure_errors(spec["body"]["stages"])
+        if bad:
+            raise Rejection("procedure", "지원하지 않는 절차 형태", bad, subject=ref)
+    files = {r: sha256(b) for r, b in blobs.items()}
+    digest = sha256("\n".join(f"{k} {files[k]}" for k in sorted(files)).encode())
+    old = v.last("spec.registered", subject=ref)
+    if old and old["data"]["sha256"] == digest:
+        raise Rejection("spec_same", "이미 등록된 판본이다", subject=ref)
+    if old:
+        raise Rejection("spec_conflict", "같은 판본 문자열에 다른 내용이 이미 등록되어 있다. 판본을 올려야 한다", subject=ref)
+    v.commit("spec.registered", ref, {"kind": kind, "id": spec["id"], "sha256": digest, "paths": files,
+                                      "test_spec": spec["test_spec"], "author": spec["author"]},
+             {f"specs/{ref}/{Path(r).name}": b for r, b in blobs.items()}, actor="operator")
+    return ref
+
+
+def _identifier_groups(v):
+    """등록된 가장 최근의 금칙 목록. 없으면 프로젝트의 파일."""
+    regs = [e for e in v.of("spec.registered") if e["data"]["kind"] == "identifier_list"]
+    if regs:
+        return load_spec(v, regs[-1]["subject"])["body"]["groups"]
+    return read_json(v.project / "method" / "rules" / "identifiers.json")["body"]["groups"]
+
+
+def load_spec(v, ref):
+    e = v.last("spec.registered", subject=ref)
+    if not e:
+        raise Rejection("spec_unknown", f"등록되지 않은 명세: {ref}")
+    spec = v.json(next(r for r in e["files"] if r.endswith(".json")))
+    spec["prose_text"] = decode_text(v.path(f"specs/{ref}/{Path(spec['prose']).name}").read_bytes()) \
+        if spec["prose"] else ""
+    return spec
+
+
+def procedure_errors(stages):
+    """허용: 선형 순서와, 한 단계 뒤에서 갈라져 한 단계 앞에서 만나는 병렬 가지 하나."""
+    errs, level = [], {}
+    for i, s in enumerate(stages):
+        at = f"/stages/{i}"
+        if s["stage_id"] in level:
+            errs.append(err("duplicate_id", at, "단계 ID 중복"))
+        if any(d not in level for d in s["input_stages"]):
+            errs.append(err("order", at, "앞에 나온 단계만 입력으로 쓸 수 있다(반복 불가)"))
+            continue
+        level[s["stage_id"]] = 1 + max((level[d] for d in s["input_stages"]), default=0)
+    if errs:
+        return errs
+    groups = {}
+    for s in stages:
+        groups.setdefault(level[s["stage_id"]], []).append(s)
+    n = max(groups)
+    wide = [k for k, g in groups.items() if len(g) > 1]
+    if len(wide) > 1 or (wide and wide[0] in (1, n)):
+        errs.append(err("shape", "/stages", "병렬 가지는 한 번만, 한 단계 뒤에서 갈라져 한 단계 앞에서 만나야 한다"))
+    for k in range(2, n + 1):
+        need = {p["stage_id"] for p in groups[k - 1]}
+        for s in groups[k]:
+            if not need <= set(s["input_stages"]):
+                errs.append(err("shape", s["stage_id"], "바로 앞 단계의 산출물을 모두 받아야 한다"))
+    for k in wide:
+        for s in groups[k]:
+            if not s["path"]:
+                errs.append(err("path", s["stage_id"], "병렬 가지에는 경로 표시가 있어야 한다"))
+    last = stages[-1]
+    if level[last["stage_id"]] != n or last["output"] != "submission" or last["candidate_cap"] < 1:
+        errs.append(err("final", last["stage_id"], "마지막 단계는 submission을 내고 후보 상한이 있어야 한다"))
+    return errs
+
+
+# ---------------------------------------------------------------- 결정과 고정점
+def decide(v, kind, target, text, rationale, by, rule=None, reviewer=None, same_session=None):
+    from .experiment import Exp, find_run
+    if kind not in DECISION_KINDS:
+        raise UsageError("결정 종류: " + ", ".join(DECISION_KINDS))
+    if not all(x and x.strip() for x in (target, text, rationale, by)):
+        raise UsageError("대상, 내용, 사유, 작성자는 비울 수 없다")
+    extra, is_ref = {}, False
+    if kind in ("spec_approval", "spec_review"):
+        is_ref = True
+        if not v.last("spec.registered", subject=target):
+            raise Rejection("target", f"등록되지 않은 명세: {target}")
+        if kind == "spec_review":
+            if reviewer not in ("human", "ai_session") or same_session not in ("yes", "no"):
+                raise UsageError("검토 기록에는 --reviewer human|ai_session 과 --same-session yes|no 가 필요하다")
+            extra = {"reviewer": reviewer, "same_session_as_author": same_session}
+    elif kind == "prereg_approval":
+        exp = Exp(v, target.split("/")[0])
+        if target != exp.ref:
+            raise Rejection("target", f"현재 판본은 {exp.ref}이다")
+    elif kind == "unblind_approval":
+        is_ref = True
+        Exp(v, target)
+    elif kind == "invalid_run":
+        is_ref = True
+        exp = Exp(v, find_run(v, target))
+        if exp.state in ("UNBLINDED", "ABORTED", "INVALID"):
+            raise Rejection("state", "해제되거나 종료된 실험의 실행은 무효로 할 수 없다. 일탈(deviation)로 기록한다")
+        if rule not in {r["id"] for r in exp.rec["invalidation_rules"]}:
+            raise Rejection("rule", "사전등록에 있는 무효 규칙의 ID를 인용해야 한다")
+    elif kind == "source_deletion":
+        is_ref = True
+        if not v.last("source.added", subject=target):
+            raise Rejection("target", f"없는 자료: {target}")
+    elif kind == "continuation" and text.split()[0] not in CONTINUATION:
+        raise UsageError("내용은 " + " / ".join(CONTINUATION) + " 가운데 하나로 시작한다")
+    did = v.next_id("DEC", "decision.recorded")
+    rec = {"schema": "mutation.decision/0.2", "decision_id": did, "kind": kind, "target": target, "text": text,
+           "rationale": rationale, "cited_rule": rule, "declared_by": by, **extra}
+    v.commit("decision.recorded", did,
+             {"kind": kind, "target": target, "target_is_ref": is_ref, "rule": rule, **extra},
+             {f"decisions/{did}.json": pretty(rec)}, actor="operator")
+    return did
+
+
+def decided(v, kind, target):
+    return any(e["data"]["kind"] == kind and e["data"]["target"] == target for e in v.of("decision.recorded"))
+
+
+def anchor_declare(v, value, medium):
+    hit = [e["seq"] for e in v.events if e["hash"] == value]
+    if not hit:
+        raise Rejection("anchor", "이 원장에 없는 해시다. `mwb anchor`가 출력한 값을 그대로 적는다")
+    if not medium.strip():
+        raise UsageError("어디에 남겼는지 적어야 한다")
+    v.commit("anchor.declared", "ledger", {"head": value, "head_seq": hit[0], "medium": medium}, actor="operator")
+
+
+def require_anchor(v, seq, what):
+    if not any(e["data"]["head_seq"] >= seq for e in v.of("anchor.declared")):
+        raise Rejection("anchor_missing",
+                        f"{what} 뒤의 고정점 선언이 없다. `mwb anchor`로 해시를 출력해 이 PC 밖에 남기고 "
+                        "`mwb anchor --declared <해시> --medium <어디에>`로 선언한다")

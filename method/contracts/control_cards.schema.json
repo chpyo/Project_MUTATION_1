@@ -1,0 +1,128 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mutation/control_cards",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": "mutation.control_cards/0.2"
+  },
+  "cards": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "control_kind": {
+      "enum": [
+       "duplicate",
+       "defective"
+      ]
+     },
+     "duplicate_of": {
+      "type": "string"
+     },
+     "case_id": {
+      "type": "string",
+      "pattern": "^CASE-[0-9]{4,}$"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1
+     },
+     "body": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "human_social_impact": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "claims": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "claim_id": {
+         "type": "string",
+         "pattern": "^C[0-9]+$"
+        },
+        "type": {
+         "enum": [
+          "observed",
+          "counter",
+          "inferred",
+          "assumed",
+          "unknown"
+         ]
+        },
+        "text": {
+         "type": "string",
+         "minLength": 1
+        },
+        "evidence": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "source_id": {
+            "type": "string",
+            "pattern": "^SRC-[0-9]{4,}$"
+           },
+           "quote": {
+            "type": "string",
+            "minLength": 1
+           },
+           "locator": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "source_id",
+           "quote"
+          ],
+          "additionalProperties": false
+         },
+         "minItems": 0
+        },
+        "premises": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "minItems": 0
+        }
+       },
+       "required": [
+        "claim_id",
+        "type",
+        "text"
+       ],
+       "additionalProperties": false
+      },
+      "minItems": 1
+     }
+    },
+    "required": [
+     "control_kind",
+     "case_id",
+     "title",
+     "body",
+     "human_social_impact",
+     "claims"
+    ],
+    "additionalProperties": false
+   },
+   "minItems": 0
+  }
+ },
+ "required": [
+  "schema",
+  "cards"
+ ],
+ "additionalProperties": false
+}

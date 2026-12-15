@@ -1,0 +1,264 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mutation/profile",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": "mutation.profile/0.2"
+  },
+  "agent": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "integer",
+      "boolean"
+     ]
+    },
+    "source": {
+     "enum": [
+      "observed",
+      "self-reported",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "agent_version": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "integer",
+      "boolean"
+     ]
+    },
+    "source": {
+     "enum": [
+      "observed",
+      "self-reported",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "model": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "integer",
+      "boolean"
+     ]
+    },
+    "source": {
+     "enum": [
+      "observed",
+      "self-reported",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "effort": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "integer",
+      "boolean"
+     ]
+    },
+    "source": {
+     "enum": [
+      "observed",
+      "self-reported",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "tools": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "integer",
+      "boolean"
+     ]
+    },
+    "source": {
+     "enum": [
+      "observed",
+      "self-reported",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "network": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "integer",
+      "boolean"
+     ]
+    },
+    "source": {
+     "enum": [
+      "observed",
+      "self-reported",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "start_mode": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "integer",
+      "boolean"
+     ]
+    },
+    "source": {
+     "enum": [
+      "observed",
+      "self-reported",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "sessions": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "integer",
+      "boolean"
+     ]
+    },
+    "source": {
+     "enum": [
+      "observed",
+      "self-reported",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "usage": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "integer",
+      "boolean"
+     ]
+    },
+    "source": {
+     "enum": [
+      "observed",
+      "self-reported",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "extra_input": {
+   "type": "object",
+   "properties": {
+    "value": {
+     "type": [
+      "string",
+      "integer",
+      "boolean"
+     ]
+    },
+    "source": {
+     "enum": [
+      "observed",
+      "self-reported",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "value",
+    "source"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "required": [
+  "schema",
+  "agent",
+  "agent_version",
+  "model",
+  "effort",
+  "tools",
+  "network",
+  "start_mode",
+  "sessions",
+  "usage",
+  "extra_input"
+ ],
+ "additionalProperties": false
+}

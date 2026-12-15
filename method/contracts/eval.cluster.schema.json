@@ -1,0 +1,55 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mutation/eval.cluster",
+ "type": "object",
+ "properties": {
+  "schema": {
+   "const": "mutation.eval/0.2"
+  },
+  "experiment_id": {
+   "type": "string",
+   "pattern": "^EXP-[0-9]{4,}$"
+  },
+  "role": {
+   "const": "cluster"
+  },
+  "slot": {
+   "type": "string",
+   "minLength": 1
+  },
+  "clusters": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "members": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^BH-[A-Z2-9]{8}$"
+      },
+      "minItems": 1
+     },
+     "rationale": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "required": [
+     "members",
+     "rationale"
+    ],
+    "additionalProperties": false
+   },
+   "minItems": 0
+  }
+ },
+ "required": [
+  "schema",
+  "experiment_id",
+  "role",
+  "slot",
+  "clusters"
+ ],
+ "additionalProperties": false
+}
