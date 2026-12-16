@@ -64,6 +64,12 @@
     "min_chars": {
      "type": "integer",
      "minimum": 1
+    },
+    "spaces": {
+     "enum": [
+      "collapse",
+      "ignore_unless_between_digits"
+     ]
     }
    },
    "required": [

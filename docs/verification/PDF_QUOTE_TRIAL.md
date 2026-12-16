@@ -28,4 +28,4 @@
 
 ## 결정
 
-[DECISIONS_REQUIRED.md](../DECISIONS_REQUIRED.md)의 D-16. 규칙은 바꾸지 않았다.
+[DECISIONS_REQUIRED.md](../DECISIONS_REQUIRED.md)의 D-16. 사용자가 규칙 후보를 승인해 `quote-match@0.2.0`으로 만들었다([ADR-0013](../adr/ADR-0013-quote-match-for-pdf.md)).

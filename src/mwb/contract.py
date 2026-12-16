@@ -58,7 +58,10 @@ def _explain(e):
 # ---------------------------------------------------------------- 인용과 식별자
 def quote_normalize(text, rule):
     chars = "".join(re.escape(chr(int(c[2:], 16))) for c in rule["collapse_to_space"])
-    return re.sub(f"[{chars}]+", " ", unicodedata.normalize(rule["unicode_form"], text)).strip()
+    text = re.sub(f"[{chars}]+", " ", unicodedata.normalize(rule["unicode_form"], text)).strip()
+    if rule.get("spaces") == "ignore_unless_between_digits":  # PDF는 낱말을 아무 데서나 자른다(ADR-0013)
+        text = re.sub(r"(?<!\d) | (?!\d)", "", text)
+    return text
 
 
 def quote_found(snapshot, quote, rule):

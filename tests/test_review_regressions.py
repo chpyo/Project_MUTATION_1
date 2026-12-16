@@ -7,10 +7,10 @@ import unicodedata
 
 import pytest
 
-from mwb import cli, packet
+from mwb import cli, contract, packet
 from test_at02_at03_at04 import issue_arm
 from test_at07_at08_at09 import junction
-from world import dump
+from world import REPO, dump
 
 
 def finish(w, tweaks=None):
@@ -378,3 +378,32 @@ def test_m5_tool_version_drift_is_detected(w, key):
     assert key in out[1] and w.v.last("submission.accepted")["data"]["model_mismatch"] is False
     text = finish(w)
     assert f"{key} 1" in text and w.v.last("exp.sealed")["data"]["mechanically_invalid"] == {run: ["INV-6"]}
+
+
+# ------------------------------------------------------------------ ADR-0013
+V = json.loads((REPO / "method/contracts/vectors.json").read_bytes())
+RULE2 = json.loads((REPO / "method/rules/quote-match-0.2.0.json").read_bytes())["body"]
+
+
+@pytest.mark.parametrize("snap,quote,want", V["quote_0.2.0"])
+def test_quote_rule_2_vectors(snap, quote, want):
+    assert contract.quote_found(snap, quote, RULE2) is want
+
+
+def test_each_experiment_uses_its_preregistered_quote_rule(w):
+    """같은 제출이 0.1.0에서는 거부되고 0.2.0에서는 수락된다. 숫자를 바꾸면 둘 다 거부한다."""
+    def broken(quote):
+        g = w.good()
+        c = g["claims"] if "claims" in g else g["hypotheses"][0]["claims"]
+        c[0]["evidence"][0]["quote"] = quote
+        return g
+    w.ready(resubmit_max=5)
+    w.ok("run", "issue", w.exp)
+    w.submit_rejected(broken("UV 평판 출 력기 6대"), "quote_not_found")
+    w.ok("run", "close", "--reason", "other", "--note", "x")
+    w.ok("exp", "close", w.exp, "--outcome", "aborted", "--rationale", "x", "--by", "x")
+    w.approve_spec(w.ok("spec", "register", w.project / "method/rules/quote-match-0.2.0.json")[0])
+    w.prereg(quote_rule="quote-match@0.2.0", resubmit_max=5)
+    w.ok("run", "issue", w.exp)
+    w.submit_rejected(broken("UV 평판 출 력기 7대"), "quote_not_found")
+    w.submit(broken("UV 평판 출 력기 6대"))
