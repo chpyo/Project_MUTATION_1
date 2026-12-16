@@ -19,7 +19,7 @@ AGENT_DIRS = (".claude", ".codex")
 OUT_ALLOWED = {"run": ("submission.json", "notes.md"), "eval": ("record.json", "notes.md")}
 OUT_MAX_BYTES = 5 * 1024 * 1024
 PACKET_FILE_MAX_BYTES = 50 * 1024 * 1024
-FAIL_KINDS = ("session_error", "quota", "budget_exceeded", "operator_abandoned", "other")
+FAIL_KINDS = ("session_error", "provider_safeguard", "quota", "budget_exceeded", "operator_abandoned", "other")
 
 
 # ---------------------------------------------------------------- 위치 검사
@@ -97,14 +97,15 @@ def _discard(folder):
                          "아무 run 명령이나 다시 실행한다") from None
 
 
-def _issue(v, kind, subject, data, files, vault_dir):
+def _issue(v, kind, subject, data, files, vault_dir, operator_files=None):
     errs, ambient = check_location(v)
     if errs:
         raise Rejection("packet_location", "패킷을 놓을 수 없는 위치다", errs, subject=subject)
     token = secrets.token_hex(6)
     v.commit(kind, subject, dict(data, token=token, vault_dir=vault_dir, ambient=ambient,
                                  packet_files={r: sha256(b) for r, b in files.items()}),
-             {f"{vault_dir}/issued/{r}": b for r, b in files.items()}, actor="operator")
+             {**{f"{vault_dir}/issued/{r}": b for r, b in files.items()},
+              **{f"{vault_dir}/{r}": b for r, b in (operator_files or {}).items()}}, actor="operator")
     _materialize(v, live_packet(v))
     return v.packet_root / token
 
@@ -228,8 +229,9 @@ def run_issue(v, eid, run=None, stage=None):
     files = run_packet_files(v, exp, target, st)
     folder = _issue(v, "packet.issued", target,
                     {"experiment": eid, "stage": st["stage_id"], "attempt": n}, files,
-                    f"runs/{target}/{st['stage_id']}/a{n}")
-    return folder, target, st["stage_id"], n
+                    f"runs/{target}/{st['stage_id']}/a{n}",
+                    {"START.md": start_guide(arm["profile"], v.packet_root).encode()})  # 운영자용. 에이전트가 읽지 않도록 패킷 밖에 둔다
+    return folder, target, st["stage_id"], n, v.path(f"runs/{target}/{st['stage_id']}/a{n}/START.md")
 
 
 def run_packet_files(v, exp, run_id, st):
@@ -264,7 +266,6 @@ def run_packet_files(v, exp, run_id, st):
         f"{exp.spec(st['instruction'])['prose_text']}\n").encode()
     files["CONTRACT.md"] = contract_guide(exp, st, form, sources).encode()
     files["contract.schema.json"] = exp.contracts.folder.joinpath(f"{st['output']}.schema.json").read_bytes()
-    files["START.md"] = start_guide(arm["profile"]).encode()
     return files
 
 
@@ -302,17 +303,20 @@ def contract_guide(exp, st, form, sources):
         tail += ["이 단계의 가설은 앞 단계의 가설을 고친 것이다. `derived_from`에 `단계ID#가설ID`를 적는다. "
                  "가설을 합치거나 새로 만들지 않는다. 단계별 상한: "
                  + ", ".join(f"{k} {s['cap']}개" for k, s in sources.items()), ""]
+    else:
+        tail += ["이 단계에는 고칠 원본 가설이 없다. `derived_from`은 쓰지 않는다.", ""]
     return "\n".join(head + tail)
 
 
-def start_guide(p):
+def start_guide(p, root):
     return f"""# 세션 시작 안내 (운영자용)
 
-1. 이 폴더에서 **새 세션**을 연다. 이전 대화를 이어 쓰지 않는다(같은 패킷 안에서 과업이 허용한 경우만 예외).
+1. 패킷 폴더(`{root}` 아래의 하나)에서 **새 세션**을 연다. 이전 대화를 이어 쓰지 않는다(같은 패킷 안에서 과업이 허용한 경우만 예외).
 2. 사전등록한 실행 프로파일: {p['agent']} {p['agent_version']}, 모델 {p['model']}, 추론 강도 {p['effort']}, 도구 {p['tools']}, 네트워크 {p['network']}, 시작 방식 {p['start_mode']}
 3. 사용자 정의(스킬, 플러그인, 커넥터, 자동 메모리)를 끈다.
 4. 첫 입력은 "BRIEF.md를 읽고 과업을 수행하라" 하나만 준다. 그 밖의 입력을 했으면 제출할 때 보고한다.
-5. 끝나면 세션을 닫고 제출 명령을 실행한다.
+5. 세션 도중 모델이 바뀌거나 공급자의 안전장치가 멈추면 그대로 두고, 제출이나 종료 때 보고한다. 통과시키려고 과업의 문구를 바꾸지 않는다.
+6. 끝나면 세션을 닫고 그 폴더에서 나온 뒤 제출 명령을 실행한다.
 
 이 안내가 실제로 지켜졌는지는 기록되지 않는다. 제출할 때 운영자가 보고한다.
 """
@@ -332,9 +336,8 @@ def run_submit(v, profile_path, session_logs=()):
     bad = contracts(v).errors("profile", profile)
     if bad:
         raise UsageError("실행 프로파일 보고가 계약과 맞지 않는다: " + "; ".join(f"{b['pointer']} {b['message']}" for b in bad))
-    logs = {fold(Path(p).name): Path(p) for p in session_logs}
-    if len(logs) != len(session_logs) or any(not p.is_file() or is_reparse(p) for p in logs.values()):
-        raise UsageError("세션 기록 파일이 없거나 이름이 겹친다")
+    logs = check_logs(session_logs)
+    planned = exp.arms[exp.runs[run_id]["arm"]]["profile"]["model"]
     raw = read_out(v, ev, "submission.json")
     if raw is None:
         raise UsageError("out/submission.json이 없다. 세션이 끝나지 않았으면 기다리고, 실패했으면 `mwb run close`로 기록한다")
@@ -370,6 +373,7 @@ def run_submit(v, profile_path, session_logs=()):
     ids = ids + [{"type": "token", "value": s["stage_id"]} for s in exp.stages(exp.runs[run_id]["arm"])]  # 단계 이름도 출처의 단서다
     data = dict(tag, hypotheses=[h["local_id"] for h in obj.get("hypotheses", [])],
                 generated=obj.get("generated_candidates", 0), warnings=warnings(obj, ids), resubmissions=len(prior),
+                model_mismatch=str(profile["model"]["value"]).strip() != planned.strip(),
                 changed_outside=_outside(v, prior, obj), profile={k: x for k, x in profile.items() if k != "schema"})
     files = {f"{base}/submission.json": raw}
     notes = read_out(v, ev, "notes.md")
@@ -379,6 +383,13 @@ def run_submit(v, profile_path, session_logs=()):
     v.commit("submission.accepted", run_id, data, files)
     collect(v, ev)
     return run_id, d["stage"], data
+
+
+def check_logs(paths):
+    logs = {fold(Path(p).name): Path(p) for p in paths}
+    if len(logs) != len(paths) or any(not p.is_file() or is_reparse(p) for p in logs.values()):
+        raise UsageError("세션 기록 파일이 없거나 이름이 겹친다")
+    return logs
 
 
 def _outside(v, prior, obj):
@@ -393,7 +404,7 @@ def _outside(v, prior, obj):
     return changes_outside(old, obj, [e["pointer"] for e in prior[-1]["data"]["errors"]])
 
 
-def run_close(v, reason, note):
+def run_close(v, reason, note, session_logs=()):
     settle(v)
     ev = live_packet(v)
     if not ev:
@@ -403,14 +414,15 @@ def run_close(v, reason, note):
     if not note.strip():
         raise UsageError("사유 설명이 필요하다")
     d = ev["data"]
+    files = {f"{d['vault_dir']}/session/{p.name}": p for p in check_logs(session_logs).values()}
     if is_eval(ev):
         v.commit("evalattempt.closed", ev["subject"],
                  {"token": d["token"], "role": d["role"], "slot": d["slot"], "reason": reason, "note": note},
-                 actor="operator")
+                 files, actor="operator")
     else:
         kind = "attempt.abandoned" if reason == "operator_abandoned" else "attempt.failed"
         v.commit(kind, ev["subject"], {"token": d["token"], "stage": d["stage"], "attempt": d["attempt"],
-                                       "reason": reason, "note": note}, actor="operator")
+                                       "reason": reason, "note": note}, files, actor="operator")
     collect(v, ev)
     return ev["subject"]
 

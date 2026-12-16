@@ -329,3 +329,39 @@ def test_random_agent_garbage_never_crashes(w):
     assert w.run("verify") == 0
 
 
+
+
+# ------------------------------------------------------------------ M5에서 실제 세션으로 드러난 것
+def test_m5_guide_is_outside_packet_and_mentions_derived_from(w):
+    w.ready()
+    issue_arm(w, "armG")
+    assert not (w.live / "START.md").exists()
+    run, stage = w.ids()
+    assert "새 세션" in (w.vault_dir / "runs" / run / stage / "a1/START.md").read_text("utf-8")
+    assert "`derived_from`은 쓰지 않는다" in (w.live / "CONTRACT.md").read_text("utf-8")
+
+
+def test_m5_safeguard_stop_keeps_log_and_is_counted(w):
+    w.ready()
+    run = issue_arm(w, "armK")
+    log = w.tmp / "s.jsonl"
+    log.write_text("{}\n")
+    w.ok("run", "close", "--reason", "provider_safeguard", "--note", "중단", "--session-log", log)
+    assert next((w.vault_dir / "runs" / run).rglob("s.jsonl")).read_text() == "{}\n"
+    text = finish(w)
+    assert "공급자의 안전장치 중단: armG 0, armK 1" in text and "| 공급자 안전장치의 중단 | 0 | 1 |" in text
+    assert w.run("verify") == 0
+
+
+@pytest.mark.parametrize("rule", [False, True])
+def test_m5_model_switch_is_detected(w, rule):
+    """보고한 모델이 사전등록과 다르면 표시하고, 규칙을 등록했으면 집계에서 뺀다."""
+    rules = [{"id": "INV-1", "text": "x", "kind": "min_valid_runs"}] + ([{"id": "INV-5", "text": "x", "kind": "model_mismatch"}] if rule else [])
+    w.ready(invalidation_rules=rules)
+    run = issue_arm(w, "armG")
+    w.put(w.good())
+    out = w.ok("run", "submit", "--profile", w.profile(model={"value": "가상 모델, 다른 모델", "source": "observed"}))
+    assert "사전등록과 다르다" in out[1]
+    text = finish(w)
+    assert "모델이 사전등록과 다른 제출: armG 1, armK 0" in text
+    assert w.v.last("exp.sealed")["data"]["mechanically_invalid"] == ({run: ["INV-5"]} if rule else {})

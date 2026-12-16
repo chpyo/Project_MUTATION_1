@@ -100,6 +100,8 @@ class Exp:
                     hit = any(e["kind"] == "packet.input_changed" for e in evs)
                 elif rule["kind"] == "workbench_version_changed":
                     hit = any(e["wb"]["code_sha256"] != self.rec["workbench"]["code_sha256"] for e in evs)
+                elif rule["kind"] == "model_mismatch":
+                    hit = any(e["kind"] == "submission.accepted" and e["data"].get("model_mismatch") for e in evs)
                 else:
                     hit = False
                 if hit:

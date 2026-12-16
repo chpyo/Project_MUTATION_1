@@ -368,6 +368,8 @@ def operations(an, arm):
         "발급한 패킷": len(issued), "발급~접수 시간 합(분, 관측)": fmt(round(sum(mins), 1)),
         "자원 한도(실행당)": f"세션 {a['budget']['sessions_max']}, {a['budget']['minutes_max']}분",
         "거부된 제출": len(ev("submission.rejected")), "실패·중단한 시도": len(ev("attempt.failed", "attempt.abandoned")),
+        "공급자 안전장치의 중단": sum(e["data"]["reason"] == "provider_safeguard" for e in ev("attempt.failed")),
+        "모델이 사전등록과 다른 제출(보고 기준)": sum(bool(e["data"].get("model_mismatch")) for e in acc),
         "지적 밖 변경(재제출)": sum(x for x in out if isinstance(x, int)) if "비교 불가" not in out else
         f"{sum(x for x in out if isinstance(x, int))} + 비교 불가 {out.count('비교 불가')}건",
         "경고: 본문의 고유 식별자": warn["identifier_in_body"], "경고: 주장에 없는 수치": warn["number_not_in_claims"],
@@ -506,6 +508,12 @@ def limitations(an):
           f"실험 중 Workbench 코드 변경: {'있음' if len(wb | {rec['workbench']['code_sha256']}) > 1 else '없음'}."]
     if gone:
         L.append(f"실험 뒤 삭제된 자료: {', '.join(gone)}. 위의 자료 건수에서 빠졌고 인용을 다시 확인할 수 없다.")
+    moved = Counter(exp.runs[e["subject"]]["arm"] for e in acc if e["data"].get("model_mismatch"))
+    stops = Counter(exp.runs[e["subject"]]["arm"] for e in v.of("attempt.failed") if e["subject"] in exp.runs
+                    and e["data"]["reason"] == "provider_safeguard")
+    if stops or moved:
+        L.append(f"**공급자의 안전장치 중단: {per(stops)} / 모델이 사전등록과 다른 제출: {per(moved)}.** 비교군마다 다르면 결과의 차이가 방법이 아니라 "
+                 "중단이나 모델의 차이일 수 있다.")
     L += ["알려진 미통제 요소: " + x for x in rec["narrative"]["known_uncontrolled"]]
     return L
 

@@ -159,7 +159,7 @@ class World:
     def profile(self, **over):
         v = lambda x, s="self-reported": {"value": x, "source": s}
         p = {"schema": "mutation.profile/0.2", **{k: v("가상") for k in ("agent", "agent_version", "model", "effort", "tools", "network", "start_mode")},
-             "sessions": v(1), "usage": v("모름", "unknown"), "extra_input": v(False)}
+             "model": v("가상 모델"), "sessions": v(1), "usage": v("모름", "unknown"), "extra_input": v(False)}
         p.update(over)
         return dump(self.tmp / "profile.json", p)
 

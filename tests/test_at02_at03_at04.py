@@ -301,7 +301,7 @@ def test_packets_same_evidence_and_no_arm_names(w):
             assert "OP-0" not in text and "RO-0" not in text
         w.submit()
     assert evidence["armG"] == evidence["armK"] and len(evidence["armG"]) == 1
-    base = {"BRIEF.md", "CONTRACT.md", "START.md", "contract.schema.json", "in/evidence/index.json", *(f"in/evidence/{s}.txt" for s in w.src.values())}
+    base = {"BRIEF.md", "CONTRACT.md", "contract.schema.json", "in/evidence/index.json", *(f"in/evidence/{s}.txt" for s in w.src.values())}
     assert names["armG"] == base
     assert names["armK"] == base | {f"in/specs/{x}.md" for x in ("OP-02", "OP-04", "OP-05", "RO-02")} | {f"in/stages/{x}.json" for x in ("S1", "S2a", "S2b")}
 

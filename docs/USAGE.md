@@ -102,7 +102,7 @@ mwb anchor --declared <해시> --medium "공책 3쪽"
 mwb run issue EXP-0001
 ```
 
-알려 준 폴더에서 새 세션을 열고 `START.md`대로 한다. 세션이 `out\submission.json`을 쓰면:
+알려 준 폴더에서 새 세션을 열고, 함께 알려 준 운영자용 안내(`START.md`, Vault 안)대로 한다. 세션이 `out\submission.json`을 쓰면:
 
 ```powershell
 mwb run submit --profile profile.json --session-log 세션기록.jsonl
@@ -113,8 +113,10 @@ mwb run submit --profile profile.json --session-log 세션기록.jsonl
 - 세션이 죽었거나 포기하면 아래를 친다. 같은 단계를 한도 안에서 다시 발급할 수 있다.
 
 ```powershell
-mwb run close --reason session_error --note "설명"
+mwb run close --reason session_error --note "설명" --session-log 세션기록.jsonl
 ```
+
+공급자의 안전장치가 세션을 멈췄으면 사유를 `provider_safeguard`로 적는다. 도중에 모델이 바뀌었으면 `profile.json`의 `model`에 실제로 쓴 모델을 모두 적는다. 사전등록과 다르면 보고서에 표시된다.
 
 ### 7. 봉인과 평가
 

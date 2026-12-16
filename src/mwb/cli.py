@@ -86,6 +86,7 @@ def build_parser():
     q = cmd("run close", "열린 패킷의 실패·중단 기록", c_runclose, "attempt.rejected")
     q.add_argument("--reason", required=True, choices=packet.FAIL_KINDS)
     q.add_argument("--note", required=True)
+    q.add_argument("--session-log", action="append", default=[])
     q = cmd("eval issue", "평가 패킷 발급", c_evissue, "evalpacket.rejected")
     q.add_argument("exp")
     q.add_argument("--role", required=True, choices=evaluation.ROLES)
@@ -164,17 +165,19 @@ def c_close(v, a):
 
 
 def c_issue(v, a):
-    folder, run, stage, n = packet.run_issue(v, a.exp, a.run, a.stage)
-    return [f"패킷: {folder}", f"{run} / {stage} / 시도 {n}", "이 폴더에서 새 세션을 연다. START.md를 본다."]
+    folder, run, stage, n, guide = packet.run_issue(v, a.exp, a.run, a.stage)
+    return [f"패킷: {folder}", f"{run} / {stage} / 시도 {n}", f"이 폴더에서 새 세션을 연다. 운영자용 안내: {guide}"]
 
 
 def c_submit(v, a):
     run, stage, d = packet.run_submit(v, a.profile, a.session_log)
-    return [f"수락: {run} / {stage}. 경고 {len(d['warnings'])}건. 패킷은 Vault로 옮겼다."]
+    more = ["주의: 보고한 모델이 사전등록과 다르다. 보고서에 표시되고, 무효 규칙 model_mismatch를 등록했으면 이 실행은 집계에서 빠진다."] \
+        if d["model_mismatch"] else []
+    return [f"수락: {run} / {stage}. 경고 {len(d['warnings'])}건. 패킷은 Vault로 옮겼다.", *more]
 
 
 def c_runclose(v, a):
-    return [f"기록했다: {packet.run_close(v, a.reason, a.note)}. 패킷은 Vault로 옮겼다."]
+    return [f"기록했다: {packet.run_close(v, a.reason, a.note, a.session_log)}. 패킷은 Vault로 옮겼다."]
 
 
 def c_evissue(v, a):
