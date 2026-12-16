@@ -470,6 +470,7 @@
        "packet_input_changed",
        "workbench_version_changed",
        "model_mismatch",
+       "profile_mismatch",
        "operator_judged"
       ]
      }

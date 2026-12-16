@@ -116,7 +116,7 @@ mwb run submit --profile profile.json --session-log 세션기록.jsonl
 mwb run close --reason session_error --note "설명" --session-log 세션기록.jsonl
 ```
 
-공급자의 안전장치가 세션을 멈췄으면 사유를 `provider_safeguard`로 적는다. 도중에 모델이 바뀌었으면 `profile.json`의 `model`에 실제로 쓴 모델을 모두 적는다. 사전등록과 다르면 보고서에 표시된다.
+공급자의 안전장치가 세션을 멈췄으면 사유를 `provider_safeguard`로 적는다. 도중에 모델이 바뀌었으면 `profile.json`의 `model`에 실제로 쓴 모델을 모두 적는다. 도구, 판본, 모델, 추론 강도는 사전등록과 글자 그대로 대조하고 다르면 보고서에 표시한다. 자동 업데이트로 판본이 달라지기 쉬우니 세션을 열기 전에 `--version`을 확인한다.
 
 ### 7. 봉인과 평가
 

@@ -165,14 +165,15 @@ def c_close(v, a):
 
 
 def c_issue(v, a):
-    folder, run, stage, n, guide = packet.run_issue(v, a.exp, a.run, a.stage)
-    return [f"패킷: {folder}", f"{run} / {stage} / 시도 {n}", f"이 폴더에서 새 세션을 연다. 운영자용 안내: {guide}"]
+    folder, run, stage, n, prof, guide = packet.run_issue(v, a.exp, a.run, a.stage)
+    return [f"패킷: {folder}", f"{run} / {stage} / 시도 {n}", f"시작 전에 확인: {prof['agent']} 판본이 {prof['agent_version']}인가, 모델이 {prof['model']}인가",
+            f"이 폴더에서 새 세션을 연다. 운영자용 안내: {guide}"]
 
 
 def c_submit(v, a):
     run, stage, d = packet.run_submit(v, a.profile, a.session_log)
-    more = ["주의: 보고한 모델이 사전등록과 다르다. 보고서에 표시되고, 무효 규칙 model_mismatch를 등록했으면 이 실행은 집계에서 빠진다."] \
-        if d["model_mismatch"] else []
+    more = [f"주의: 보고한 프로파일이 사전등록과 다르다({', '.join(d['profile_mismatch'])}). 보고서에 표시되고, 무효 규칙 model_mismatch(모델)나 "
+            "profile_mismatch(전체)를 등록했으면 이 실행은 집계에서 빠진다."] if d["profile_mismatch"] else []
     return [f"수락: {run} / {stage}. 경고 {len(d['warnings'])}건. 패킷은 Vault로 옮겼다.", *more]
 
 

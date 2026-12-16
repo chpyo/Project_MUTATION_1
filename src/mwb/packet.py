@@ -19,6 +19,7 @@ AGENT_DIRS = (".claude", ".codex")
 OUT_ALLOWED = {"run": ("submission.json", "notes.md"), "eval": ("record.json", "notes.md")}
 OUT_MAX_BYTES = 5 * 1024 * 1024
 PACKET_FILE_MAX_BYTES = 50 * 1024 * 1024
+COMPARED = ("agent", "agent_version", "model", "effort")  # 사전등록과 글자 그대로 대조하는 프로파일 값
 FAIL_KINDS = ("session_error", "provider_safeguard", "quota", "budget_exceeded", "operator_abandoned", "other")
 
 
@@ -231,7 +232,7 @@ def run_issue(v, eid, run=None, stage=None):
                     {"experiment": eid, "stage": st["stage_id"], "attempt": n}, files,
                     f"runs/{target}/{st['stage_id']}/a{n}",
                     {"START.md": start_guide(arm["profile"], v.packet_root).encode()})  # 운영자용. 에이전트가 읽지 않도록 패킷 밖에 둔다
-    return folder, target, st["stage_id"], n, v.path(f"runs/{target}/{st['stage_id']}/a{n}/START.md")
+    return folder, target, st["stage_id"], n, arm["profile"], v.path(f"runs/{target}/{st['stage_id']}/a{n}/START.md")
 
 
 def run_packet_files(v, exp, run_id, st):
@@ -312,7 +313,7 @@ def start_guide(p, root):
     return f"""# 세션 시작 안내 (운영자용)
 
 1. 패킷 폴더(`{root}` 아래의 하나)에서 **새 세션**을 연다. 이전 대화를 이어 쓰지 않는다(같은 패킷 안에서 과업이 허용한 경우만 예외).
-2. 사전등록한 실행 프로파일: {p['agent']} {p['agent_version']}, 모델 {p['model']}, 추론 강도 {p['effort']}, 도구 {p['tools']}, 네트워크 {p['network']}, 시작 방식 {p['start_mode']}
+2. **시작하기 전에 도구의 판본이 {p['agent_version']}인지 확인한다**(`--version`). 자동 업데이트로 달라졌으면 시작하지 말고 어떻게 할지 먼저 정한다. 사전등록한 실행 프로파일: {p['agent']} {p['agent_version']}, 모델 {p['model']}, 추론 강도 {p['effort']}, 도구 {p['tools']}, 네트워크 {p['network']}, 시작 방식 {p['start_mode']}
 3. 사용자 정의(스킬, 플러그인, 커넥터, 자동 메모리)를 끈다.
 4. 첫 입력은 "BRIEF.md를 읽고 과업을 수행하라" 하나만 준다. 그 밖의 입력을 했으면 제출할 때 보고한다.
 5. 세션 도중 모델이 바뀌거나 공급자의 안전장치가 멈추면 그대로 두고, 제출이나 종료 때 보고한다. 통과시키려고 과업의 문구를 바꾸지 않는다.
@@ -337,7 +338,8 @@ def run_submit(v, profile_path, session_logs=()):
     if bad:
         raise UsageError("실행 프로파일 보고가 계약과 맞지 않는다: " + "; ".join(f"{b['pointer']} {b['message']}" for b in bad))
     logs = check_logs(session_logs)
-    planned = exp.arms[exp.runs[run_id]["arm"]]["profile"]["model"]
+    planned = exp.arms[exp.runs[run_id]["arm"]]["profile"]
+    differs = [k for k in COMPARED if str(profile[k]["value"]).strip() != planned[k].strip()]
     raw = read_out(v, ev, "submission.json")
     if raw is None:
         raise UsageError("out/submission.json이 없다. 세션이 끝나지 않았으면 기다리고, 실패했으면 `mwb run close`로 기록한다")
@@ -373,7 +375,7 @@ def run_submit(v, profile_path, session_logs=()):
     ids = ids + [{"type": "token", "value": s["stage_id"]} for s in exp.stages(exp.runs[run_id]["arm"])]  # 단계 이름도 출처의 단서다
     data = dict(tag, hypotheses=[h["local_id"] for h in obj.get("hypotheses", [])],
                 generated=obj.get("generated_candidates", 0), warnings=warnings(obj, ids), resubmissions=len(prior),
-                model_mismatch=str(profile["model"]["value"]).strip() != planned.strip(),
+                model_mismatch="model" in differs, profile_mismatch=differs,
                 changed_outside=_outside(v, prior, obj), profile={k: x for k, x in profile.items() if k != "schema"})
     files = {f"{base}/submission.json": raw}
     notes = read_out(v, ev, "notes.md")

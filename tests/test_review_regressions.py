@@ -363,5 +363,18 @@ def test_m5_model_switch_is_detected(w, rule):
     out = w.ok("run", "submit", "--profile", w.profile(model={"value": "가상 모델, 다른 모델", "source": "observed"}))
     assert "사전등록과 다르다" in out[1]
     text = finish(w)
-    assert "모델이 사전등록과 다른 제출: armG 1, armK 0" in text
+    assert "armG: model 1; armK: 없음" in text
     assert w.v.last("exp.sealed")["data"]["mechanically_invalid"] == ({run: ["INV-5"]} if rule else {})
+
+
+@pytest.mark.parametrize("key", ["agent", "agent_version", "effort"])
+def test_m5_tool_version_drift_is_detected(w, key):
+    """M5: 도구가 자동 업데이트되어 사전등록과 다른 판본으로 실행됐는데 아무도 몰랐다."""
+    w.ready(invalidation_rules=[{"id": "INV-1", "text": "x", "kind": "min_valid_runs"}, {"id": "INV-6", "text": "x", "kind": "profile_mismatch"}])
+    assert "판본이 0인가" in w.ok("run", "issue", w.exp)[2]
+    run, _ = w.ids()
+    w.put(w.good())
+    out = w.ok("run", "submit", "--profile", w.profile(**{key: {"value": "다른 값", "source": "observed"}}))
+    assert key in out[1] and w.v.last("submission.accepted")["data"]["model_mismatch"] is False
+    text = finish(w)
+    assert f"{key} 1" in text and w.v.last("exp.sealed")["data"]["mechanically_invalid"] == {run: ["INV-6"]}
