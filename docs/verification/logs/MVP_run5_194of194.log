@@ -1,0 +1,197 @@
+# 커밋 f9b6ea2, Python 3.11.1, 시작 2026-12-16 21:04 +0900
+tests/test_at02_at03_at04.py::test_e02_changed_spec_blocks_issue_and_frozen_copy_survives[fixtures/method/OP-04.md] PASSED
+tests/test_at02_at03_at04.py::test_e02_changed_spec_blocks_issue_and_frozen_copy_survives[fixtures/method/m1-test.json] PASSED
+tests/test_at02_at03_at04.py::test_e02_changed_spec_blocks_issue_and_frozen_copy_survives[fixtures/method/rubric-test.json] PASSED
+tests/test_at02_at03_at04.py::test_e02_changed_spec_blocks_issue_and_frozen_copy_survives[method/rules/quote-match.json] PASSED
+tests/test_at02_at03_at04.py::test_e02_changed_spec_blocks_issue_and_frozen_copy_survives[method/contracts/submission.schema.json] PASSED
+tests/test_at02_at03_at04.py::test_at02_changed_evidence_blocks_issue PASSED
+tests/test_at02_at03_at04.py::test_at02_every_frozen_file_restores_from_vault_alone PASSED
+tests/test_at02_at03_at04.py::test_e35_same_version_different_content PASSED
+tests/test_at02_at03_at04.py::test_e01_issue_without_prereg PASSED
+tests/test_at02_at03_at04.py::test_prereg_needs_approval_then_anchor PASSED
+tests/test_at02_at03_at04.py::test_e03_missing_prereg_fields_are_listed_not_defaulted PASSED
+tests/test_at02_at03_at04.py::test_confirmatory_needs_decision_rule PASSED
+tests/test_at02_at03_at04.py::test_prereg_contradictions[<lambda>-missing] PASSED
+tests/test_at02_at03_at04.py::test_prereg_contradictions[<lambda>-arm_label] PASSED
+tests/test_at02_at03_at04.py::test_prereg_contradictions[<lambda>-audience] PASSED
+tests/test_at02_at03_at04.py::test_prereg_contradictions[<lambda>-eligibility0] PASSED
+tests/test_at02_at03_at04.py::test_prereg_contradictions[<lambda>-eligibility1] PASSED
+tests/test_at02_at03_at04.py::test_prereg_contradictions[<lambda>-arm_label_leak] PASSED
+tests/test_at02_at03_at04.py::test_prereg_contradictions[<lambda>-minItems] PASSED
+tests/test_at02_at03_at04.py::test_prereg_contradictions[<lambda>-min_assessors] PASSED
+tests/test_at02_at03_at04.py::test_prereg_contradictions[<lambda>-bundle] PASSED
+tests/test_at02_at03_at04.py::test_prereg_contradictions[<lambda>-stage] PASSED
+tests/test_at02_at03_at04.py::test_prereg_revision_only_before_first_packet PASSED
+tests/test_at02_at03_at04.py::test_e10_e14_missing_field_and_too_many PASSED
+tests/test_at02_at03_at04.py::test_e16_accepted_submission_cannot_be_replaced PASSED
+tests/test_at02_at03_at04.py::test_e19_stage_before_its_input PASSED
+tests/test_at02_at03_at04.py::test_runs_follow_preregistered_order PASSED
+tests/test_at02_at03_at04.py::test_e20_seal_with_open_runs PASSED
+tests/test_at02_at03_at04.py::test_e21_e23_e24_unblinding_gates PASSED
+tests/test_at02_at03_at04.py::test_e24_invalid_needs_preregistered_rule PASSED
+tests/test_at02_at03_at04.py::test_abort_keeps_history PASSED
+tests/test_at02_at03_at04.py::test_e04_packet_root_inside_project_or_vault PASSED
+tests/test_at02_at03_at04.py::test_e05_ambient_files_in_parents[AGENTS.md-instruction_file] PASSED
+tests/test_at02_at03_at04.py::test_e05_ambient_files_in_parents[CLAUDE.md-instruction_file] PASSED
+tests/test_at02_at03_at04.py::test_e05_ambient_files_in_parents[CLAUDE.local.md-instruction_file] PASSED
+tests/test_at02_at03_at04.py::test_e05_ambient_files_in_parents[.git-git] PASSED
+tests/test_at02_at03_at04.py::test_e05_ambient_files_in_parents[.claude-agent_dir] PASSED
+tests/test_at02_at03_at04.py::test_e05_ambient_files_in_parents[.codex-agent_dir] PASSED
+tests/test_at02_at03_at04.py::test_e06_identifier_in_baseline_brief[MUTATION\uc758 \ubc29\ubc95\uc744 \uc4f4\ub2e4] PASSED
+tests/test_at02_at03_at04.py::test_e06_identifier_in_baseline_brief[OP-04\ub97c \uc801\uc6a9\ud55c\ub2e4] PASSED
+tests/test_at02_at03_at04.py::test_e06_identifier_in_baseline_brief[\uae30\uc900\uad70\uc73c\ub85c\uc11c \ucd5c\uc120\uc744 \ub2e4\ud55c\ub2e4] PASSED
+tests/test_at02_at03_at04.py::test_e06_identifier_in_baseline_brief[B2\uc758 \uc808\ucc28\ub2e4] PASSED
+tests/test_at02_at03_at04.py::test_e06_identifier_in_baseline_brief[M1\uacfc \ube44\uad50\ub41c\ub2e4] PASSED
+tests/test_at02_at03_at04.py::test_e07_one_packet_at_a_time PASSED
+tests/test_at02_at03_at04.py::test_e40_ordinary_words_in_evidence_do_not_block PASSED
+tests/test_at02_at03_at04.py::test_packets_same_evidence_and_no_arm_names PASSED
+tests/test_at02_at03_at04.py::test_report_lists_differences_and_uncontrolled PASSED
+tests/test_at05_at06.py::test_eval_packet_has_no_provenance PASSED
+tests/test_at05_at06.py::test_cards_equal_preserved_originals PASSED
+tests/test_at05_at06.py::test_altered_card_stops_sealing PASSED
+tests/test_at05_at06.py::test_altered_submission_file_stops_sealing PASSED
+tests/test_at05_at06.py::test_random_ids_never_trip_the_checks PASSED
+tests/test_at05_at06.py::test_leak_scan_catches_run_ids_and_labels PASSED
+tests/test_at05_at06.py::test_card_order_is_random_per_slot PASSED
+tests/test_at05_at06.py::test_e22_assessor_contract PASSED
+tests/test_at05_at06.py::test_other_roles_contract PASSED
+tests/test_at05_at06.py::test_quote_vectors[\ub300\ud615 \ucd9c\ub825 \uc7a5\ube44 6\ub300\ub97c \ubcf4\uc720\ud55c\ub2e4.-\ub300\ud615 \ucd9c\ub825 \uc7a5\ube44 6\ub300-True] PASSED
+tests/test_at05_at06.py::test_quote_vectors[\ub300\ud615 \ucd9c\ub825 \uc7a5\ube44 6\ub300\ub97c \ubcf4\uc720\ud55c\ub2e4.-\ub300\ud615 \ucd9c\ub825 \uc7a5\ube44 60\ub300-False] PASSED
+tests/test_at05_at06.py::test_quote_vectors[\ub300\ud615  \ucd9c\ub825\r\n\uc7a5\ube44 6\ub300\ub97c \ubcf4\uc720\ud55c\ub2e4.-\ub300\ud615 \ucd9c\ub825 \uc7a5\ube44 6\ub300-True] PASSED
+tests/test_at05_at06.py::test_quote_vectors[\ub300\ud615\xa0\ucd9c\ub825\u3000\uc7a5\ube44 6\ub300\ub97c \ubcf4\uc720\ud55c\ub2e4.-\ub300\ud615 \ucd9c\ub825 \uc7a5\ube44 6\ub300-True] PASSED
+tests/test_at05_at06.py::test_quote_vectors[\uc6d4 \ub9e4\ucd9c 12 300 \ub9cc\uc6d0\uc774\ub2e4.-\uc6d4 \ub9e4\ucd9c 12300 \ub9cc\uc6d0-False] PASSED
+tests/test_at05_at06.py::test_quote_vectors[\uc6d4 \ub9e4\ucd9c 12300 \ub9cc\uc6d0\uc774\ub2e4.-\uc6d4 \ub9e4\ucd9c 12 300 \ub9cc\uc6d0-False] PASSED
+tests/test_at05_at06.py::test_quote_vectors[\uac00\ub3d9\ub960\uc740 \uff12\uff10\uff05 \uc218\uc900\uc774\ub2e4.-\uac00\ub3d9\ub960\uc740 20% \uc218\uc900-False] PASSED
+tests/test_at05_at06.py::test_quote_vectors[\u1103\u1162\u1112\u1167\u11bc \ucd9c\ub825 \uc7a5\ube44 6\ub300-\ub300\ud615 \ucd9c\ub825 \uc7a5\ube44 6\ub300-True] PASSED
+tests/test_at05_at06.py::test_quote_vectors[\ub300\ud615 \ucd9c\ub825 \uc7a5\ube44 6\ub300-\u1103\u1162\u1112\u1167\u11bc \ucd9c\ub825 \uc7a5\ube44 6\ub300-True] PASSED
+tests/test_at05_at06.py::test_quote_vectors[UV \ud3c9\ud310 \ucd9c\ub825\uae30 6\ub300\ub97c-uv \ud3c9\ud310 \ucd9c\ub825\uae30 6\ub300-False] PASSED
+tests/test_at05_at06.py::test_quote_vectors[\uc124\ube44 6\ub300\ub97c \ubcf4\uc720-6\ub300-False] PASSED
+tests/test_at05_at06.py::test_identifier_vectors[entry0-B2B \uac70\ub798\uac00 \ub9ce\ub2e4-False] PASSED
+tests/test_at05_at06.py::test_identifier_vectors[entry1-B2\uc758 \uc808\ucc28-True] PASSED
+tests/test_at05_at06.py::test_identifier_vectors[entry2-(B2)-True] PASSED
+tests/test_at05_at06.py::test_identifier_vectors[entry3-M15 \ub098\uc0ac-False] PASSED
+tests/test_at05_at06.py::test_identifier_vectors[entry4-OP-04\ub97c \uc801\uc6a9-True] PASSED
+tests/test_at05_at06.py::test_identifier_vectors[entry5-SHOP-04-False] PASSED
+tests/test_at05_at06.py::test_identifier_vectors[entry6-\uc774 \uae30\uc900\uad70\uc740-True] PASSED
+tests/test_at05_at06.py::test_e08_e09_encoding_and_json PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-evidence_required0] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-evidence_required1] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-premise_required] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-premise_unknown] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-evidence_forbidden0] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-evidence_forbidden1] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-premise_cycle] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-quote_not_found0] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-quote_not_found1] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-quote_short] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-source_unknown] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-duplicate_id] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-run_id_in_body] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-too_long] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-unexpected0] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-missing] PASSED
+tests/test_at05_at06.py::test_e11_e12_e13_bad_claims[<lambda>-unexpected1] PASSED
+tests/test_at05_at06.py::test_rejection_message_has_no_source_text PASSED
+tests/test_at05_at06.py::test_nfd_quote_matches PASSED
+tests/test_at05_at06.py::test_bom_snapshot_first_line_matches PASSED
+tests/test_at05_at06.py::test_limit_irrelevant_quote_passes PASSED
+tests/test_at05_at06.py::test_warnings_and_changes_outside PASSED
+tests/test_at05_at06.py::test_path_comes_from_stage_not_from_agent PASSED
+tests/test_at05_at06.py::test_contract_files_are_valid_schemas PASSED
+tests/test_at07_at08_at09.py::test_e15_e18_failures_are_preserved PASSED
+tests/test_at07_at08_at09.py::test_e17_interrupted_session PASSED
+tests/test_at07_at08_at09.py::test_min_valid_runs_blocks_seal PASSED
+tests/test_at07_at08_at09.py::test_changed_packet_input_is_flagged_and_excluded PASSED
+tests/test_at07_at08_at09.py::test_e25_edited_record PASSED
+tests/test_at07_at08_at09.py::test_e26_middle_of_ledger PASSED
+tests/test_at07_at08_at09.py::test_e27_tail_deletion_needs_anchor PASSED
+tests/test_at07_at08_at09.py::test_rewritten_chain_needs_anchor PASSED
+tests/test_at07_at08_at09.py::test_anchor_must_exist_in_ledger PASSED
+tests/test_at07_at08_at09.py::test_e32_unknown_file_is_reported PASSED
+tests/test_at07_at08_at09.py::test_e28_torn_last_line PASSED
+tests/test_at07_at08_at09.py::test_e29_killed_before_event PASSED
+tests/test_at07_at08_at09.py::test_e30_killed_after_event PASSED
+tests/test_at07_at08_at09.py::test_killed_while_issuing_then_submitting[0-after_stage] PASSED
+tests/test_at07_at08_at09.py::test_killed_while_issuing_then_submitting[0-mid_append] PASSED
+tests/test_at07_at08_at09.py::test_killed_while_issuing_then_submitting[0-after_append] PASSED
+tests/test_at07_at08_at09.py::test_killed_while_issuing_then_submitting[1-after_stage] PASSED
+tests/test_at07_at08_at09.py::test_killed_while_issuing_then_submitting[1-mid_append] PASSED
+tests/test_at07_at08_at09.py::test_killed_while_issuing_then_submitting[1-after_append] PASSED
+tests/test_at07_at08_at09.py::test_e31_concurrent_writer_is_refused PASSED
+tests/test_at07_at08_at09.py::test_racing_writers_never_corrupt PASSED
+tests/test_at07_at08_at09.py::test_copy_restore_and_regenerate PASSED
+NF-06 verify: 사건 1601개, 파일 12002개, 10.6초
+PASSED
+tests/test_at07_at08_at09.py::test_e33_missing_meta PASSED
+tests/test_at07_at08_at09.py::test_e34_mixed_or_non_public PASSED
+tests/test_at07_at08_at09.py::test_test_specs_cannot_serve_real_data PASSED
+tests/test_at07_at08_at09.py::test_e36_unapproved_or_unreviewed_spec PASSED
+tests/test_at07_at08_at09.py::test_e37_evaluation_case_after_unblinding PASSED
+tests/test_at07_at08_at09.py::test_development_case_may_use_new_specs PASSED
+tests/test_at07_at08_at09.py::test_e38_out_folder_is_restricted PASSED
+tests/test_at07_at08_at09.py::test_submission_that_is_a_link_is_refused PASSED
+tests/test_at07_at08_at09.py::test_e39_real_spec_needs_transfer_approval PASSED
+tests/test_at07_at08_at09.py::test_spec_must_be_inside_project_and_complete PASSED
+tests/test_at07_at08_at09.py::test_source_deletion_is_recorded PASSED
+tests/test_at07_at08_at09.py::test_vault_md_lists_what_is_not_detected PASSED
+tests/test_at07_at08_at09.py::test_no_network_no_secrets_no_models PASSED
+tests/test_at07_at08_at09.py::test_console_that_cannot_print_korean_does_not_break_writes PASSED
+tests/test_at07_at08_at09.py::test_locked_packet_folder_is_finished_later PASSED
+tests/test_at10_end_to_end.py::test_full_flow_with_injected_errors PASSED
+tests/test_at10_end_to_end.py::test_operator_judged_invalidation_shows_both PASSED
+tests/test_at10_end_to_end.py::test_confirmatory_rule_applied_mechanically PASSED
+tests/test_at10_end_to_end.py::test_no_hypotheses_is_a_valid_outcome PASSED
+tests/test_at10_end_to_end.py::test_session_log_and_notes_are_kept PASSED
+tests/test_at10_end_to_end.py::test_profile_is_required_and_checked PASSED
+tests/test_at10_end_to_end.py::test_status_always_names_a_next_command PASSED
+tests/test_at10_end_to_end.py::test_command_list_is_exactly_the_prd PASSED
+tests/test_at10_end_to_end.py::test_plan_is_deterministic_and_shuffled PASSED
+tests/test_at10_end_to_end.py::test_adjusted_rand_hand_values PASSED
+tests/test_at10_end_to_end.py::test_canonical_form PASSED
+tests/test_at10_end_to_end.py::test_events_are_utc_with_offset_and_carry_code_hash PASSED
+tests/test_at10_end_to_end.py::test_fr23_procedure_shapes[stages0-True] PASSED
+tests/test_at10_end_to_end.py::test_fr23_procedure_shapes[stages1-True] PASSED
+tests/test_at10_end_to_end.py::test_fr23_procedure_shapes[stages2-True] PASSED
+tests/test_at10_end_to_end.py::test_fr23_procedure_shapes[stages3-False] PASSED
+tests/test_at10_end_to_end.py::test_fr23_procedure_shapes[stages4-False] PASSED
+tests/test_at10_end_to_end.py::test_fr23_procedure_shapes[stages5-False] PASSED
+tests/test_at10_end_to_end.py::test_fr23_procedure_shapes[stages6-False] PASSED
+tests/test_at10_end_to_end.py::test_fr23_procedure_shapes[stages7-False] PASSED
+tests/test_at10_end_to_end.py::test_fr23_procedure_shapes[stages8-False] PASSED
+tests/test_at10_end_to_end.py::test_every_state_transition_pair PASSED
+tests/test_at10_end_to_end.py::test_vault_refuses_bad_locations PASSED
+tests/test_review_regressions.py::test_c1_oversized_then_everything_still_works PASSED
+tests/test_review_regressions.py::test_c2_names_differing_only_in_case PASSED
+tests/test_review_regressions.py::test_c2_session_logs PASSED
+tests/test_review_regressions.py::test_h1_operator_cannot_cite_mechanical_rule PASSED
+tests/test_review_regressions.py::test_h3_closed_rule_needs_union PASSED
+tests/test_review_regressions.py::test_h4_reserved_labels_fail_at_prereg[A1] PASSED
+tests/test_review_regressions.py::test_h4_reserved_labels_fail_at_prereg[role] PASSED
+tests/test_review_regressions.py::test_h4_reserved_labels_fail_at_prereg[items] PASSED
+tests/test_review_regressions.py::test_h4_reserved_labels_fail_at_prereg[ecbX] PASSED
+tests/test_review_regressions.py::test_h4_equipment_named_like_a_run_id PASSED
+tests/test_review_regressions.py::test_h5_unicode_twins_in_out PASSED
+tests/test_review_regressions.py::test_m1_card_fields_follow_the_form PASSED
+tests/test_review_regressions.py::test_m2_labels_are_scanned[form-test] PASSED
+tests/test_review_regressions.py::test_m2_labels_are_scanned[rubric-test] PASSED
+tests/test_review_regressions.py::test_m2_labels_are_scanned[OP-04] PASSED
+tests/test_review_regressions.py::test_m3_report_refuses_altered_records PASSED
+tests/test_review_regressions.py::test_m4_m7_report_shows_altered_eval_packet_and_candidates PASSED
+tests/test_review_regressions.py::test_m5_trivial_things_do_not_invalidate PASSED
+tests/test_review_regressions.py::test_m6_reused_pid[1] PASSED
+tests/test_review_regressions.py::test_m6_reused_pid[None] PASSED
+tests/test_review_regressions.py::test_m8_report_after_source_deletion PASSED
+tests/test_review_regressions.py::test_m9_gates_respect_order PASSED
+tests/test_review_regressions.py::test_m10_no_tracebacks PASSED
+tests/test_review_regressions.py::test_l2_unknown_original PASSED
+tests/test_review_regressions.py::test_l4_narrative_judgment_in_report PASSED
+tests/test_review_regressions.py::test_two_cases_three_arms_by_hand PASSED
+tests/test_review_regressions.py::test_random_agent_garbage_never_crashes PASSED
+tests/test_review_regressions.py::test_m5_guide_is_outside_packet_and_mentions_derived_from PASSED
+tests/test_review_regressions.py::test_m5_safeguard_stop_keeps_log_and_is_counted PASSED
+tests/test_review_regressions.py::test_m5_model_switch_is_detected[False] PASSED
+tests/test_review_regressions.py::test_m5_model_switch_is_detected[True] PASSED
+tests/test_review_regressions.py::test_m5_tool_version_drift_is_detected[agent] PASSED
+tests/test_review_regressions.py::test_m5_tool_version_drift_is_detected[agent_version] PASSED
+tests/test_review_regressions.py::test_m5_tool_version_drift_is_detected[effort] PASSED
+======================= 194 passed in 666.58s (0:11:06) =======================
