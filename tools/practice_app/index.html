@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>작업대 연습</title>
+<style>
+:root{color-scheme:light dark;--paper:#fff;--desk:#e6eeea;--rule:#bfd2c9;--ink:#15302a;--soft:#4c6a61;--green:#17634b;--green-ink:#fff;--pen:#2346a0;--pen-bg:#eef2fc;--stamp:#b3271e;--stamp-bg:#fbeceb;--code:#f3f7f5}
+@media (prefers-color-scheme:dark){:root{--paper:#1a2824;--desk:#111b18;--rule:#36504a;--ink:#e3eeea;--soft:#a0b9b1;--green:#5cc09e;--green-ink:#08231a;--pen:#a9bffb;--pen-bg:#1d2740;--stamp:#ff9c92;--stamp-bg:#3b1f1d;--code:#13201c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.7 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+button,select,textarea,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+.app{display:grid;grid-template-columns:190px minmax(0,1fr) 310px;min-height:100vh}
+nav{padding:26px 14px 26px 22px}
+nav h1{font-size:17px;margin:0 0 18px}
+nav ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--rule)}
+nav li{padding:5px 0 5px 16px;position:relative;color:var(--soft);font-size:15px}
+nav li::before{content:"";position:absolute;left:-6px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--desk);border:2px solid var(--rule)}
+nav li.done::before{background:var(--green);border-color:var(--green)}
+nav li.now{color:var(--ink);font-weight:700}
+nav li.now::before{border-color:var(--green);border-width:3px}
+.ledger{margin-top:22px;font-size:13px;color:var(--soft);line-height:1.6}
+main{background:var(--paper);padding:34px clamp(18px,4vw,48px) 70px;border-inline:1px solid var(--rule)}
+main>*{max-width:760px}
+h2{font-size:26px;line-height:1.35;margin:0 0 12px;font-weight:700}
+h3{font-size:17px;margin:26px 0 8px}
+p{margin:0 0 12px}
+.hint{color:var(--soft);font-size:14.5px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0;align-items:center}
+.btn{border:1px solid var(--rule);background:transparent;padding:9px 18px;border-radius:6px;cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--green)}
+.btn.go{background:var(--green);border-color:var(--green);color:var(--green-ink);font-weight:700}
+.btn:disabled{opacity:.5;cursor:default}
+.linkish{border:0;background:none;padding:4px;text-decoration:underline;cursor:pointer;color:var(--soft);font-size:14px}
+.look{border-left:4px solid var(--green);padding:2px 0 2px 14px;margin:16px 0}
+.bad{background:var(--stamp-bg);border-left:4px solid var(--stamp);padding:12px 16px;margin:16px 0}
+.bad b{color:var(--stamp)}
+.bad ul{margin:6px 0 0;padding-left:20px}
+pre{background:var(--code);padding:12px 14px;margin:0;overflow:auto;font:13px/1.6 Consolas,"Malgun Gothic",monospace;white-space:pre-wrap;max-height:430px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px 14px;border-bottom:1px solid var(--rule);margin-top:20px}
+.tabs button{border:0;background:none;padding:6px 2px;cursor:pointer;color:var(--soft);font-size:14px;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:700;border-color:var(--green)}
+.sheet{max-height:520px;overflow:auto;padding:10px 4px}
+details{margin:22px 0 0;border-top:1px solid var(--rule);padding-top:12px}
+summary{cursor:pointer;color:var(--soft);font-size:14.5px}
+.cmd{margin:10px 0}.cmd code{display:block;font:13px/1.6 Consolas,"Malgun Gothic",monospace}
+.cmd .r{color:var(--stamp)}
+.bar{height:8px;background:var(--code);border:1px solid var(--rule);border-radius:4px;overflow:hidden;max-width:420px}
+.bar i{display:block;height:100%;background:var(--green);transition:width .3s}
+table{border-collapse:collapse;font-size:14px;margin:8px 0 16px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--rule);padding:4px 9px;text-align:left;vertical-align:top}
+th{background:var(--code)}
+.card{border:1px solid var(--rule);border-radius:6px;padding:14px 18px;margin:14px 0}
+.card h4{margin:0 0 6px;font-size:16.5px}
+.card dl{margin:0;font-size:14.5px}.card dt{color:var(--soft);font-size:13.5px}.card dd{margin:0 0 6px}
+.card .diff{margin:8px 0;padding-left:20px;font-size:14.5px}
+label{display:block;font-size:14.5px;margin:12px 0 3px}
+textarea,input[type=text],input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--rule);border-radius:4px;background:var(--paper)}
+textarea{resize:vertical;min-height:64px}
+label.pick{display:inline-flex;gap:6px;align-items:center;margin:8px 16px 4px 0}label.pick input{width:auto}
+.source{background:var(--code);padding:10px 14px;margin:8px 0;font-size:15px}.source b{display:block;font-size:13.5px;color:var(--soft)}
+aside{padding:26px 20px;background:var(--desk)}
+.pen{position:sticky;top:20px}
+.pen h2{font-size:18px;color:var(--pen);margin-bottom:6px}
+.pen textarea{border-color:var(--pen);min-height:120px;color:var(--pen)}
+.pen .btn{background:var(--pen);border-color:var(--pen);color:var(--paper);font-weight:700;width:100%;margin-top:10px}
+.kinds{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.kinds label{margin:0;cursor:pointer}.kinds input{position:absolute;opacity:0}
+.kinds span{display:block;padding:3px 10px;border:1px solid var(--rule);border-radius:14px;font-size:13.5px}
+.kinds input:checked+span{background:var(--pen-bg);border-color:var(--pen);color:var(--pen);font-weight:700}
+.kinds input:focus-visible+span{outline:3px solid var(--pen)}
+.said{margin-top:20px;max-height:46vh;overflow:auto}
+.said div{border-top:1px solid var(--rule);padding:10px 0;font-size:14px;line-height:1.6}
+.said q{color:var(--pen);quotes:none;white-space:pre-wrap}
+.said small{display:block;color:var(--soft)}
+.reply{display:block;margin-top:4px}.reply b{color:var(--green)}
+#fresh{position:fixed;inset:auto 0 0 0;background:var(--ink);color:var(--paper);padding:12px;text-align:center;z-index:5}
+#fresh button{margin-left:12px;background:var(--paper);color:var(--ink);border:0;border-radius:5px;padding:6px 14px;cursor:pointer}
+@media (max-width:1080px){.app{grid-template-columns:minmax(0,1fr) 270px}nav{grid-column:1/-1;padding:14px 20px 6px}nav h1,.ledger{display:none}nav ol{display:flex;flex-wrap:wrap;border:0;gap:2px 16px}nav li{padding:0 0 0 17px;font-size:14px}nav li::before{left:0;top:7px}}
+#topen{display:none}
+@media (max-width:720px){.app{display:block}aside{border-top:3px solid var(--pen)}.pen{position:static}main{border:0}#topen{display:block;position:fixed;right:14px;bottom:14px;background:var(--pen);color:var(--paper);border:0;border-radius:6px;padding:10px 16px;font-weight:700;cursor:pointer}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav aria-label="진행 단계"><h1>작업대 연습</h1><ol id="rail"></ol><div class="ledger" id="ledger"></div></nav>
+<main id="main" aria-live="polite"></main>
+<aside><div class="pen">
+<h2>내 의견</h2>
+<p class="hint">지금 화면과 마지막 실행 결과가 함께 저장됩니다.</p>
+<form id="fb"><div class="kinds" id="kinds"></div>
+<label for="fbtext">무엇이 어땠나요?</label><textarea id="fbtext" required></textarea>
+<button class="btn">의견 남기기</button><p class="hint" id="fbmsg" role="status"></p></form>
+<div class="said" id="said"></div></div></aside>
+</div>
+<button id="topen" onclick="$('#fbtext').focus()">의견 쓰기</button>
+<div id="fresh" hidden>의견을 반영해 화면이 바뀌었습니다.<button onclick="location.reload()">새 화면 보기</button></div>
+<script>
+const TOKEN="__TOKEN__",PAGE="__PAGE__";
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let S=null,tab=null,writing=false,timer=null,shown="";
+const api=async(path,body)=>{const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Token":TOKEN,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  if(r.status===403){location.reload();throw 0}return r.json()};
+async function act(action,extra={}){const r=await api("/api/do",{action,...extra});if(r.error){alert(r.error);return}writing=false;tick()}
+const go=(a,t,x="")=>`<button class="btn go" data-do="${a}" ${x}>${t}</button>`,alt=(a,t)=>`<button class="btn" data-do="${a}">${t}</button>`;
+const look=t=>`<div class="look">${t}</div>`;
+
+const STEPS={
+welcome:()=>`<h2>가상 자료로 실험 하나를 끝까지 해 봅니다</h2>
+<p>가상 인쇄 회사의 자료에서 사업 기회를 찾는 실험입니다. 두 가지 방법으로 찾게 하고, 어느 쪽 결과인지 가린 채 평가한 뒤, 맹검을 풀고 보고서를 만듭니다.</p>
+<p>AI가 할 일은 <b>연습용 대역</b>이 대신합니다. 형식만 맞는 가짜 글을 쓰는 작은 프로그램입니다. 그래서 나온 숫자에는 아무 뜻이 없습니다. 원하면 한 번은 직접 써 볼 수 있습니다.</p>
+<p>하다가 막히거나 이상한 곳이 있으면 의견 칸에 바로 적어 주세요. 언제든 닫아도 되고, 다시 열면 멈춘 곳부터 이어집니다.</p>
+<div class="row">${go("new","연습 시작")}</div>`,
+init:()=>`<h2>기록 폴더 만들기</h2><p>폴더를 만들다가 멈췄습니다. 다시 시도합니다.</p><div class="row">${go("init","폴더 만들기")}</div>`,
+sources:()=>`<h2>회사와 자료를 등록합니다</h2>
+<p>이제부터 하는 일은 모두 장부에 한 줄씩 쌓이고, 나중에 고치면 표가 납니다.</p>
+<p>가상 회사 하나와 짧은 자료 6건을 넣고 묶음으로 고정합니다. 회사의 역량에 관한 자료가 3건, 사회의 필요에 관한 자료가 3건입니다. 고정한 뒤에는 두 방법 모두 똑같은 자료만 받습니다.</p>
+<div class="row">${go("sources","자료 등록하고 고정하기")}</div>`,
+specs:()=>`<h2>방법과 규칙을 등록하고 승인합니다</h2>
+<p>두 방법의 지시문, 평가 기준, 인용 검사 규칙 등 19개입니다. 실험 도중에 슬쩍 바꿀 수 없도록 판본을 등록하고, 하나씩 검토와 승인을 기록합니다.</p>
+<p class="hint">실제 실험에서는 승인을 하나씩 직접 합니다. 여기서는 한 번에 처리하고 1~2분 걸립니다.</p>
+<div class="row">${go("specs","19개 등록하고 승인하기")}</div>`,
+prereg:d=>`<h2>실험 조건을 미리 고정합니다</h2>
+<p>결과를 보기 전에 조건을 정해 두는 단계입니다. 몇 번 반복할지, 누가 평가할지, 어떤 결과를 "적격"으로 셀지가 여기서 정해집니다.</p>
+${look('아래 파일에서 <code>eligibility</code>(적격 기준)와 <code>roles</code>(평가자)를 찾아보세요. 무엇을 정하는지 알아볼 수 있나요?')}
+<div class="row">${go("prereg","이 조건으로 사전등록")}</div>${files(d)}`,
+approve:()=>`<h2>사전등록을 승인합니다</h2><p>승인 기록이 없으면 다음 단계로 갈 수 없습니다. 승인한 뒤에도 첫 과업을 내보내기 전이라면 새 판본으로 고칠 수 있습니다.</p><div class="row">${go("approve","승인")}</div>`,
+anchor:d=>`<h2>고정점을 남깁니다</h2>
+<p>아래 글자는 지금까지의 장부 전체를 대표합니다. 한 줄이라도 바뀌면 이 값도 달라집니다. 실제 실험에서는 종이나 휴대전화 사진처럼 <b>이 PC 밖에</b> 남겨, 나중에 장부가 바뀌지 않았음을 확인합니다.</p>
+<pre>${esc(d.head)}</pre>
+<label for="medium">어디에 남겼나요? (연습이면 비워 두어도 됩니다)</label><input type="text" id="medium" placeholder="연습이라 남기지 않음">
+<div class="row">${go("anchor","고정점 선언")}</div>`,
+issue:d=>{const p=d.progress,first=!p.runs_done;return `<h2>${first?"첫 과업을 내보냅니다":"다음 과업을 내보냅니다"}</h2>
+${count(p.runs_done,p.runs_total,"과업")}
+<p>${first?"AI에게 줄 폴더(패킷)를 하나 만듭니다. 폴더에는 그 과업에 필요한 파일만 들어가고, 어느 방법에 속한 과업인지는 적혀 있지 않습니다. 순서는 무작위입니다.":"같은 일이 되풀이됩니다. 계속 하나씩 봐도 되고, 남은 것은 대역에게 한꺼번에 맡겨도 됩니다."}</p>
+<div class="row">${go("issue",first?"첫 패킷 만들기":"패킷 하나 만들기")}${first?"":alt("rest_runs",`남은 ${p.runs_total-p.runs_done}개 대역에게 맡기기`)}</div>`},
+work:d=>writing&&d.form?form(d):d.written&&S.job&&S.job.failed&&S.job.action!=="standin"?`<h2>고쳐서 다시 냅니다</h2>
+<p>같은 것을 그대로 다시 내면 남은 기회만 줄어듭니다. 위의 이유를 보고 고쳐 주세요.${d.form?" 쓰던 내용은 남아 있습니다.":""}</p>
+<div class="row">${d.form?`<button class="btn go" data-write>고쳐 쓰기</button>`:""}${alt("standin","대역에게 다시 쓰게 하기")}</div>${files(d)}`:`<h2>${d.written?"결과가 준비됐습니다":"이 과업을 누가 할까요?"}</h2>
+${count(d.progress.runs_done,d.progress.runs_total,"과업")}
+${d.written?`<p>제출하면 형식, 인용문이 자료에 실제로 있는지, 사실과 추론을 구분했는지를 검사합니다. 내용이 좋은지는 검사하지 않습니다.</p>
+<div class="row">${go("submit","제출하고 검사받기")}${alt("standin","대역에게 다시 쓰게 하기")}${d.form?`<button class="btn" data-write>직접 고쳐 쓰기</button>`:""}</div>`
+:`${look("먼저 아래의 <code>BRIEF.md</code>(과업)와 <code>CONTRACT.md</code>(제출 형식)를 읽어 보세요. 이 두 파일만 보고 무엇을 해야 하는지 알 수 있나요?")}
+<div class="row">${go("standin","대역에게 맡기기")}${d.form?`<button class="btn" data-write>내가 직접 쓰기</button>`:""}</div>
+${d.form?`<p class="hint">직접 써서 수락되면 인수 시험에 필요한 "사람이 쓴 제출"이 됩니다. 시간 여유가 있을 때 권합니다.</p>`:`<p class="hint">앞 단계의 결과를 고치는 과업이라 직접 쓰기는 다른 과업에서 할 수 있습니다.</p>`}`}
+${files(d)}`,
+seal:()=>`<h2>봉인하고 출처를 지웁니다</h2>
+<p>과업이 모두 끝났습니다. 봉인하면 나온 가설마다 평가 카드가 만들어집니다. 카드에는 무작위 번호만 붙고, 어느 방법에서 나왔는지는 따로 보관됩니다.</p><div class="row">${go("seal","봉인")}</div>`,
+eval_issue:d=>{const p=d.progress;return `<h2>${esc(d.who)}에게 카드를 보냅니다</h2>${count(p.evals_done,p.evals_total,"평가")}
+<p>평가자마다 카드를 다른 순서로 받습니다. 한 사람의 판정에 기대지 않도록 역할도 나눴습니다.</p>
+<div class="row">${go("eval_issue","평가 패킷 만들기")}${p.evals_done?alt("rest_evals",`남은 ${p.evals_total-p.evals_done}개 대역에게 맡기기`):""}</div>`},
+eval_work:d=>`<h2>${esc(d.who)}의 과업</h2>${count(d.progress.evals_done,d.progress.evals_total,"평가")}
+${d.written?`<p>제출하면 빠뜨린 카드나 빈칸이 없는지, 종합 점수를 매기지 않았는지 검사합니다.</p><div class="row">${go("submit","평가 제출")}</div>`
+:`${look("<code>cards.json</code>을 보세요. 어느 카드가 어느 방법에서 나왔는지 짐작할 단서가 있나요? 있다면 꼭 의견으로 남겨 주세요.")}<div class="row">${go("standin","대역에게 맡기기")}</div>`}${files(d)}`,
+adjudicate:d=>`<h2>이제 직접 판정합니다</h2>
+<p>평가자들의 의견이 갈린 곳과 반대 의견을 모았습니다. 카드마다 적격인지 정하고 이유를 적습니다. 이 판정은 보고서에서 평가자들의 결과와 <b>따로</b> 실립니다.</p>
+<form id="adj">${d.cards.map((c,i)=>card(c,i)).join("")}<div class="row"><button class="btn go">판정 제출</button></div></form>`,
+unblind:()=>`<h2>맹검을 풉니다</h2><p>어느 카드가 어느 방법에서 나왔는지 공개합니다. 되돌릴 수 없고, 푼 뒤에는 평가를 더 받지 않습니다.</p><div class="row">${go("unblind","승인하고 맹검 풀기")}</div>`,
+report:()=>`<h2>보고서를 만듭니다</h2><p>사전등록한 규칙을 평가 기록에 그대로 적용해 계산합니다.</p><div class="row">${go("report","보고서 만들기")}</div>`,
+verify:d=>`<h2>보고서가 나왔습니다</h2>
+${look("1절을 먼저 읽어 보세요. 이 결과를 얼마나 믿을 수 있는지 분명히 전달되나요? 어려운 말은 무엇인가요?")}
+<div class="sheet">${md(d.report)}</div><p>마지막으로 장부와 파일이 처음 기록된 그대로인지 확인합니다.</p><div class="row">${go("verify","무결성 검사")}</div>`,
+finished:d=>`<h2>끝까지 마쳤습니다</h2><p>기록 ${d.events}줄과 모든 파일이 처음 그대로입니다. 전체적으로 어땠는지 의견을 남겨 주세요. 가장 헷갈린 곳 하나만이라도 큰 도움이 됩니다.</p>
+<div class="row">${alt("new","새로 한 번 더 하기")}</div><h3>보고서</h3><div class="sheet">${md(d.report)}</div>`,
+closed:()=>`<h2>이 실험은 종료됐습니다</h2><div class="row">${go("new","새로 시작")}</div>`};
+
+function count(a,b,n){return `<div class="bar" role="progressbar" aria-valuenow="${a}" aria-valuemax="${b}" aria-label="${n} 진행"><i style="width:${100*a/b}%"></i></div><p class="hint">${n} ${b}개 가운데 ${a}개 마침</p>`}
+function files(d){const n=Object.keys(d.files||{});if(!n.length)return"";if(!n.includes(tab))tab=d.written?"out/"+d.written:n[0];
+  return `<div class="tabs" role="tablist">${n.map(x=>`<button role="tab" aria-selected="${x===tab}" data-tab="${esc(x)}">${esc(x.replace("in/",""))}</button>`).join("")}</div>${tab.endsWith(".md")?`<div class="sheet">${md(d.files[tab])}</div>`:`<pre>${esc(d.files[tab])}</pre>`}`}
+const TYPES={observed:"자료에 있는 사실",counter:"불리한 사실",inferred:"추론",assumed:"가정",unknown:"모르는 것"};
+function card(c,i){return `<div class="card"><h4>${esc(c.title)}</h4><p class="hint">${esc(c.anon_id)}</p><ul class="diff">${c.notes.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+<details><summary>카드 내용 보기</summary><dl>${c.body.map(([k,x])=>`<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join("")}</dl><ul class="diff">${c.claims.map(x=>`<li>${esc(x.claim_id)} (${TYPES[x.type]}) ${esc(x.text)}${x.evidence.map(e=>`<br><span class="hint">“${esc(e.quote)}” ${esc(e.source_id)}</span>`).join("")}</li>`).join("")}</ul></details>
+<label class="pick"><input type="radio" name="ok${i}" value="1" required>적격</label><label class="pick"><input type="radio" name="ok${i}" value="0">부적격</label>
+<label for="why${i}">이유</label><input type="text" id="why${i}" name="why${i}" data-id="${esc(c.anon_id)}" required></div>`}
+
+/* 직접 쓰기 */
+let draft=null;
+const key=d=>`draft:${d.folder}:${d.run}:${d.stage}`,blankClaim=()=>({type:"observed",text:"",source:"",quote:"",premises:[]});
+function load(d){if(draft&&draft.key===key(d))return;let x=null;try{x=JSON.parse(localStorage.getItem(key(d)))}catch{}draft=x||{key:key(d),title:"",body:{},impact:{},element:"",count:1,claims:[blankClaim()]}}
+const keep=()=>localStorage.setItem(draft.key,JSON.stringify(draft));
+function form(d){load(d);const f=d.form,area=(g,x)=>`<label for="${g}_${x.id}">${esc(x.label)} <span class="hint">(${x.max_chars}자까지)</span></label><textarea id="${g}_${x.id}" data-g="${g}" data-k="${x.id}" maxlength="${x.max_chars}">${esc(draft[g][x.id])}</textarea>`;
+ return `<h2>직접 쓰기</h2><p>${f.fields?"자료를 읽고 이 회사가 아직 하지 않는 사업 기회를 하나 적습니다.":"자료에 나온 이 회사의 활동을 하나 골라, 무엇을 하는 능력인지 풀어 적습니다."} 쓰는 동안 이 브라우저에 저장됩니다.</p>
+<h3>자료</h3>${f.sources.map(s=>`<div class="source" data-src="${s.id}"><b>${esc(s.id)} ${esc(s.title)}</b>${esc(s.text)}</div>`).join("")}
+${f.fields?`<h3>가설</h3><label for="t">제목</label><input type="text" id="t" data-k="title" maxlength="${f.title_max}" value="${esc(draft.title)}">${f.fields.map(x=>area("body",x)).join("")}<h3>사람과 사회에 미치는 영향</h3>${f.impact.map(x=>area("impact",x)).join("")}
+<label for="cnt">검토한 후보는 모두 몇 개였나요?</label><input type="number" id="cnt" data-k="count" min="1" value="${draft.count}">`:`<h3>결과</h3><label for="el">활동을 기능으로 풀어 쓰기</label><textarea id="el" data-k="element">${esc(draft.element)}</textarea>`}
+<h3>주장과 근거</h3><p class="hint">위에 쓴 내용을 받치는 주장을 하나씩 적습니다. 사실에는 자료의 문장을 <b>한 글자도 바꾸지 않고</b> 붙여야 합니다. 자료에서 글을 끌어 선택한 뒤 "선택한 글 넣기"를 누르면 됩니다.</p>
+${draft.claims.map((c,i)=>`<div class="card" data-c="${i}"><h4>C${i+1}</h4><label>종류<select data-c="${i}" data-k="type">${Object.entries(TYPES).map(([k,x])=>`<option value="${k}" ${k===c.type?"selected":""}>${x}</option>`).join("")}</select></label>
+<label>주장<textarea data-c="${i}" data-k="text">${esc(c.text)}</textarea></label>
+${["observed","counter"].includes(c.type)?`<label>자료에서 옮긴 문장 ${c.source?`(${esc(c.source)})`:""}<textarea data-c="${i}" data-k="quote">${esc(c.quote)}</textarea></label><label>어느 자료<select data-c="${i}" data-k="source"><option value="">고르기</option>${f.sources.map(s=>`<option ${s.id===c.source?"selected":""}>${s.id}</option>`).join("")}</select></label><button type="button" class="btn" data-quote="${i}" onmousedown="event.preventDefault()">선택한 글 넣기</button>`:""}
+${c.type==="inferred"?`<p class="hint">어느 주장에서 나온 추론인가요?</p>${draft.claims.map((_,j)=>j===i?"":`<label class="pick"><input type="checkbox" data-c="${i}" data-p="${j+1}" ${c.premises.includes(j+1)?"checked":""}>C${j+1}</label>`).join("")}`:""}
+${draft.claims.length>1?`<div><button type="button" class="linkish" data-drop="${i}">C${i+1} 지우기</button></div>`:""}</div>`).join("")}
+<div class="row"><button type="button" class="btn" data-addclaim>주장 더하기</button></div>
+<div class="row"><button class="btn go" data-send>저장하고 제출</button><button class="btn" data-back>돌아가기</button></div><p class="hint">거부되면 이유가 나오고 고쳐서 한 번 더 낼 수 있습니다.</p>`}
+function build(d){const f=d.form,claims=draft.claims.map((c,i)=>{const o={claim_id:`C${i+1}`,type:c.type,text:c.text};
+  if(["observed","counter"].includes(c.type))o.evidence=c.quote||c.source?[{source_id:c.source,quote:c.quote}]:[];if(c.type==="inferred")o.premises=c.premises.map(p=>`C${p}`);return o});
+ const head={run_id:f.run,stage_id:f.stage},fill=(l,v)=>Object.fromEntries(l.map(x=>[x.id,v[x.id]||""]));
+ return f.fields?{schema:"mutation.submission/0.2",...head,generated_candidates:Number(draft.count)||1,hypotheses:[{local_id:"H1",title:draft.title,body:fill(f.fields,draft.body),human_social_impact:fill(f.impact,draft.impact),claims,provenance:{notes:"사람이 직접 씀"}}]}
+ :{schema:"mutation.stage_output/0.2",...head,elements:[{element_id:"E1",kind:"function",text:draft.element}],claims}}
+
+/* 마크다운(표, 제목, 목록, 굵은 글씨)만 */
+function md(t){const inl=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");let h="",list=false,tb=[];
+ const flush=()=>{if(tb.length){const r=tb.map(x=>x.replace(/^\||\|$/g,"").split(/(?<!\\)\|/).map(c=>inl(c.trim().replace(/\\\|/g,"|"))));h+="<table>"+r.filter((_,i)=>i!==1).map((c,i)=>"<tr>"+c.map(x=>i?`<td>${x}</td>`:`<th>${x}</th>`).join("")+"</tr>").join("")+"</table>";tb=[]}if(list){h+="</ul>";list=false}};
+ for(const l of t.split("\n")){if(l.startsWith("|")){if(list){h+="</ul>";list=false}tb.push(l);continue}if(/^(- |\d+\. )/.test(l)){if(tb.length)flush();if(!list){h+="<ul>";list=true}h+=`<li>${inl(l.replace(/^(- |\d+\. )/,""))}</li>`;continue}flush();
+  const m=l.match(/^(#+) (.*)/);if(m)h+=`<h3>${inl(m[2])}</h3>`;else if(l.trim())h+=`<p>${inl(l.replace(/^> /,""))}</p>`}flush();return h}
+
+const NAME={new:"기록 폴더 만드는 중",init:"기록 폴더 만드는 중",sources:"자료를 등록하는 중",specs:"방법과 규칙을 등록하는 중",rest_runs:"대역이 남은 과업을 하는 중",rest_evals:"대역이 남은 평가를 하는 중",report:"보고서를 만드는 중",verify:"장부를 검사하는 중"};
+function log(j){return j&&j.lines.length?`<details ${""}><summary>방금 실행한 명령 ${j.lines.length}개</summary>${j.lines.map(x=>`<div class="cmd"><code>${esc(x.cmd)}</code><pre class="${x.code?"r":""}">${esc(x.out||"(출력 없음)")}</pre></div>`).join("")}</details>`:""}
+function fail(j){if(!j||!j.failed)return"";const x=j.lines[j.lines.length-1]||{out:""},ls=x.out.split("\n");
+ return `<div class="bad" role="alert"><b>${x.cmd==="앱 오류"?"앱에 문제가 생겼습니다. 의견으로 남겨 주시면 고치겠습니다.":"통과하지 못했습니다"}</b>${x.cmd==="앱 오류"?"":`<div>${esc(ls[0])}</div>${ls.length>1?`<ul>${ls.slice(1).map(l=>`<li>${esc(l.replace(/^\s*- /,""))}</li>`).join("")}</ul>`:""}`}</div>`}
+
+let at=null;
+function draw(){const j=S.job;if(S.step)at=S.step;$("#rail").innerHTML=S.chapters.map((c,i)=>{const n=at?at.chapter:-1,all=at&&at.key==="finished";return `<li class="${i<n||all?"done":i===n?"now":""}" ${i===n?'aria-current="step"':""}>${c}</li>`}).join("");
+ if(j&&j.running){$("#main").innerHTML=`<h2>${NAME[j.action]||"실행하는 중"}</h2>${j.total?count(j.done,j.total,"항목"):""}${log(j)}`;return}
+ const d=S.step;$("#ledger").innerHTML=d.events?`장부 ${d.events}줄<br>${esc(d.folder)}`:"";
+ const keepOpen=[...document.querySelectorAll("#main details")].map(x=>x.open);
+ $("#main").innerHTML=fail(j)+STEPS[d.key](d)+(writing?"":log(j))+(d.events&&!["finished","closed"].includes(d.key)?`<details><summary>문제가 있나요?</summary><div class="row">${["work","eval_work"].includes(d.key)?alt("close","이 과업을 버리고 다시 받기"):""}${alt("new","처음부터 새로 하기")}</div><p class="hint">새로 해도 지금까지의 기록은 지워지지 않습니다.</p></details>`:"");
+ if(keepOpen.length&&shown===d.key)document.querySelectorAll("#main details").forEach((x,i)=>x.open=!!keepOpen[i]);
+ if(shown!==d.key){shown=d.key;scrollTo(0,0)}}
+function notes(){$("#said").innerHTML=S.feedback.slice().reverse().map(f=>`<div><q>${esc(f.text)}</q><small>${esc(f.kind)}, ${esc(f.where)}</small>${f.reply?`<span class="reply"><b>${esc(f.reply.status)}</b> ${esc(f.reply.note)}</span>`:`<small>전달됨. 아직 처리 전입니다.</small>`}</div>`).join("")}
+let last="";
+async function tick(){clearTimeout(timer);let wait=4000;try{const n=await api("/api/state");const sig=JSON.stringify([n.job,n.step]);S=n;notes();if(sig!==last){last=sig;draw()}$("#fresh").hidden=n.page===PAGE;if(n.job&&n.job.running)wait=700;
+  if(!$("#kinds").children.length)$("#kinds").innerHTML=n.kinds.map((k,i)=>`<label><input type="radio" name="kind" value="${k}" ${i?"":"checked"}><span>${k}</span></label>`).join("")}
+ catch(e){if(!$("#main").querySelector(".off"))$("#main").insertAdjacentHTML("afterbegin",`<div class="bad off">앱 서버와 연결이 끊겼습니다. 다시 켜면 이 자리에서 이어집니다.</div>`);last=""}
+ timer=setTimeout(tick,wait)}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const x=b.dataset;
+ if(x.do){if(x.do==="new"&&S.step.events&&S.step.key!=="finished"&&!confirm("새 연습을 시작할까요? 지금 기록은 폴더에 남습니다."))return;b.disabled=true;act(x.do,x.do==="anchor"?{medium:$("#medium").value}:{})}
+ else if("tab" in x){tab=x.tab;draw()}
+ else if("write" in x){writing=true;shown="";draw()}
+ else if("back" in x){writing=false;shown="";draw()}
+ else if("addclaim" in x){draft.claims.push(blankClaim());keep();draw()}
+ else if("drop" in x){const n=+x.drop;draft.claims.splice(n,1);draft.claims.forEach(c=>c.premises=c.premises.filter(p=>p!==n+1).map(p=>p>n+1?p-1:p));keep();draw()}
+ else if("quote" in x){const s=getSelection(),src=s.anchorNode&&s.anchorNode.parentElement.closest(".source");if(!src||!s.toString().trim()){alert("위의 자료에서 옮길 글을 먼저 끌어 선택해 주세요.");return}const c=draft.claims[+x.quote];c.quote=s.toString().trim();c.source=src.dataset.src;keep();draw()}
+ else if("send" in x){b.disabled=true;act("write",{obj:build(S.step)})}});
+document.addEventListener("input",e=>{const t=e.target,x=t.dataset;if(!writing||!draft||t.closest("aside"))return;
+ if("p" in x){const c=draft.claims[+x.c],p=+x.p;c.premises=t.checked?[...c.premises,p].sort((a,b)=>a-b):c.premises.filter(q=>q!==p)}
+ else if("c" in x&&x.k){draft.claims[+x.c][x.k]=t.value;if(x.k==="type"){keep();draw();return}}
+ else if(x.g)draft[x.g][x.k]=t.value;else if(x.k)draft[x.k]=t.value;keep()});
+document.addEventListener("submit",async e=>{e.preventDefault();
+ if(e.target.id==="adj"){const items=[...e.target.querySelectorAll("[data-id]")].map((t,i)=>({anon_id:t.dataset.id,operator_eligible:e.target["ok"+i].value==="1",basis:t.value}));act("adjudicate",{items});return}
+ const h=$("#main h2"),r=await api("/api/feedback",{kind:new FormData(e.target).get("kind"),text:$("#fbtext").value,where:h?h.textContent:""});
+ $("#fbmsg").textContent=r.error||"저장했습니다. 처리되면 아래에 답이 달립니다.";if(!r.error)$("#fbtext").value="";tick()});
+tick();
+</script>
+</body>
+</html>
