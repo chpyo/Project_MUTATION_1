@@ -31,6 +31,21 @@ EVALS = (("assessor", "A1", "평가자 A1"), ("assessor", "A2", "평가자 A2"),
 BY = ("--rationale", "연습", "--by", "연습")
 
 
+# 사전등록 화면: AI가 제안한 조건과 이유. choices가 있으면 사용자가 바꿀 수 있다. 값은 사전등록 파일의 자리
+PROPOSAL = [
+    {"ask": "두 방법을 각각 몇 번 돌릴까요?", "at": ["replicates"], "choices": [[1, "한 번 (제안)"], [2, "두 번"]],
+     "why": "연습이라 짧게 끝내려고 한 번을 제안합니다. 실제 실험이라면 두 번 이상이어야 합니다. 같은 방법을 다시 했을 때 결과가 얼마나 달라지는지 모르면 두 방법의 차이를 해석할 수 없습니다. 두 번을 고르면 과업이 5개에서 10개로 늘어납니다."},
+    {"ask": "평가자 둘의 의견이 갈리면 적격으로 셀까요?", "at": ["eligibility", "assessor_agreement"], "choices": [["all", "둘 다 인정해야 적격 (제안)"], ["any", "한 명만 인정해도 적격"]],
+     "why": "엄격한 쪽을 제안합니다. 어느 쪽을 고르든 보고서에는 두 결과가 모두 실립니다."},
+    {"ask": "적대적 검토자가 반증했다고 표시한 가설은 어떻게 할까요?", "at": ["eligibility", "adversarial_use"],
+     "choices": [["exclude_if_refuted_flag", "적격에서 뺀다 (제안)"], ["none", "빼지 않고 참고만 한다"]], "why": "반례가 나온 가설을 성과로 세지 않으려는 것입니다."},
+    {"ask": "어떤 가설을 적격으로 볼까요?", "value": "작동 원리와 근거 강도가 모두 ‘지지’나 ‘조건부 성립’이고, 신규성이 ‘신규 후보’인 것",
+     "why": "그럴듯하지만 근거가 없거나 회사가 이미 아는 것을 세지 않으려는 것입니다."},
+    {"ask": "누가 평가하나요?", "value": "평가자 2, 적대적 검토자 1, 같은 가설을 묶는 판정자 2, 그리고 운영자(나)", "why": "한 사람의 판단이 결과를 정하지 않게 나눴습니다."},
+    {"ask": "거부되면 몇 번까지 다시 낼 수 있나요?", "value": "다시 내기 1번, 같은 과업을 새로 받기 2번까지", "why": "한쪽 방법에만 기회를 더 주는 일이 없도록 미리 정합니다."},
+    {"ask": "어떤 실행을 무효로 하나요?", "value": "준 자료가 바뀌었을 때, 프로그램이 바뀌었을 때, 정보가 샌 정황이 있을 때. 유효한 실행이 하나도 없으면 실험 전체가 무효입니다", "why": "결과를 본 뒤에 마음에 안 드는 실행을 빼지 못하게 합니다."}]
+
+
 class Stop(Exception):
     """명령이 거부되었거나 실패했다. 내용은 작업 기록에 있다."""
 
@@ -110,8 +125,17 @@ class Practice:
                 self.mwb(job, "decide", "--kind", "spec_approval", "--target", ref, "--text", "승인", *BY)
             job.done = i + 1
 
-    def do_prereg(self, job, _):
-        self.mwb(job, "exp", "prereg", PRACTICE / "prereg.json")
+    def do_prereg(self, job, a):
+        obj = json.loads((PRACTICE / "prereg.json").read_bytes())
+        for p, got in zip(PROPOSAL, a.get("chosen") or []):
+            if got is not None and got in [c[0] for c in p.get("choices", [])]:
+                box = obj
+                for k in p["at"][:-1]:
+                    box = box[k]
+                box[p["at"][-1]] = got
+        f = self.dir / "prereg.json"
+        f.write_text(json.dumps(obj, ensure_ascii=False, indent=1), "utf-8")
+        self.mwb(job, "exp", "prereg", f)
 
     def do_approve(self, job, _):
         self.mwb(job, "decide", "--kind", "prereg_approval", "--target", f"{E}/v1", "--text", "승인", *BY)
@@ -261,6 +285,7 @@ class Practice:
             d["progress"] = self.progress()
         if key == "prereg":
             d["files"] = {"prereg.json": (PRACTICE / "prereg.json").read_text("utf-8")}
+            d["proposal"] = PROPOSAL
         if key in ("work", "eval_work"):
             ev, folder = self.live()
             d["files"] = {p.relative_to(folder).as_posix(): p.read_text("utf-8", "replace") for p in sorted(folder.rglob("*"), key=order) if p.is_file()}

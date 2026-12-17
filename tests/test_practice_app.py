@@ -53,7 +53,10 @@ def test_whole_practice_through_the_app(app):
     go("sources", "specs")
     d = go("specs", "prereg")
     assert "eligibility" in d["files"]["prereg.json"]
-    go("prereg", "approve")
+    go("prereg", "approve", chosen=[p["choices"][-1][0] if p["at"] == ["eligibility", "assessor_agreement"] else None if not p.get("choices") else "엉뚱한 값"
+                                    for p in ({"at": None, **x} for x in d["proposal"])])
+    made = app.current().v().json("experiments/EXP-0001/v1/prereg.json")
+    assert made["eligibility"]["assessor_agreement"] == "any" and made["replicates"] == 1  # 선택지에 없는 값은 받지 않는다
     go("approve", "anchor")
     go("anchor", "issue", medium="공책")
     d = go("issue", "work")
@@ -88,6 +91,21 @@ def test_whole_practice_through_the_app(app):
     go("verify", "finished")
     old = p.dir
     assert go("new", "sources") and app.current().dir != old and old.is_dir()
+
+
+def test_proposal_defaults_match_the_draft():
+    """화면에 보이는 제안과 실제 사전등록 파일이 같다."""
+    import steps
+    obj = json.loads((steps.PRACTICE / "prereg.json").read_bytes())
+    for p in steps.PROPOSAL:
+        if "choices" in p:
+            x = obj
+            for k in p["at"]:
+                x = x[k]
+            assert x == p["choices"][0][0] and "(제안)" in p["choices"][0][1]
+    assert obj["resubmit_max"] == 1 and obj["stage_attempt_max"] == 2 and [len(obj["roles"][k]) for k in ("assessors", "adversarial", "cluster_judges")] == [2, 1, 2]
+    assert set(obj["eligibility"]["dimensions"]) == {"mechanistic_validity", "evidence_strength", "novelty"}
+    assert {r["kind"] for r in obj["invalidation_rules"]} == {"min_valid_runs", "packet_input_changed", "operator_judged", "workbench_version_changed"}
 
 
 def test_feedback_is_saved_and_answered(app):
