@@ -58,7 +58,7 @@
   }
  ],
  "form": "form-test@0.1.0",
- "quote_rule": "quote-match@0.2.0",
+ "quote_rule": "quote-match@0.3.0",
  "identifier_list": "identifiers@0.1.0",
  "rubric": "rubric-test@0.1.0",
  "replicates": 1,

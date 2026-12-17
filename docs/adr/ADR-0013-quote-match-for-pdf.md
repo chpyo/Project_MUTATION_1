@@ -1,6 +1,6 @@
 # ADR-0013 — PDF 자료의 인용 일치: 웹 본문 우선, 숫자 사이가 아닌 공백은 무시
 
-- **상태:** 승인 (Accepted) — 2026-12-16 사용자 승인(D-16). [ADR-0005](ADR-0005-formats-ids-schema-versioning.md)의 "인용 일치 규칙" 2번과 5번을 **대체한다.** 나머지는 그대로다.
+- **상태:** 승인 (Accepted) — 2026-12-16 사용자 승인(D-16). [ADR-0005](ADR-0005-formats-ids-schema-versioning.md)의 "인용 일치 규칙" 2번과 5번을 **대체한다.** 나머지는 그대로다. **결정 2번은 2026-12-17에 [ADR-0014](ADR-0014-quote-number-edges.md)로 대체되었다.**
 - **관련 요구:** AR-03, AR-06 / AC-06
 - **검증 근거:** [PDF_QUOTE_TRIAL](../verification/PDF_QUOTE_TRIAL.md)
 

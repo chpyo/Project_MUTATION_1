@@ -55,7 +55,7 @@ mwb bundle freeze --case CASE-0001 --sources "SRC-0001,SRC-0002,SRC-0003,SRC-000
 시험용 명세와 규칙 19개를 등록하고 검토와 승인을 기록한다. 1~2분 걸린다.
 
 ```powershell
-foreach ($f in @("method\rules\quote-match-0.2.0.json","method\rules\identifiers.json") + (Get-ChildItem fixtures\method\*.json).FullName) { $ref = @(mwb spec register $f)[0]; mwb decide --kind spec_review --target $ref --reviewer ai_session --same-session yes --text "연습" --rationale "연습" --by "연습"; mwb decide --kind spec_approval --target $ref --text "승인" --rationale "연습" --by "연습" }
+foreach ($f in @("method\rules\quote-match-0.3.0.json","method\rules\identifiers.json") + (Get-ChildItem fixtures\method\*.json).FullName) { $ref = @(mwb spec register $f)[0]; mwb decide --kind spec_review --target $ref --reviewer ai_session --same-session yes --text "연습" --rationale "연습" --by "연습"; mwb decide --kind spec_approval --target $ref --text "승인" --rationale "연습" --by "연습" }
 ```
 
 ## 3. 사전등록과 고정점

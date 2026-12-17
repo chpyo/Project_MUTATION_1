@@ -54,7 +54,7 @@ mwb bundle freeze --case CASE-0001 --sources SRC-0001,SRC-0002
 
 - `--usage`는 `development`(명세를 다듬는 데 쓰는 사례)나 `evaluation`(평가용)이다. 평가용 사례는 결과를 본 뒤 등록한 명세로 다시 평가할 수 없다.
 - `meta.json`의 항목은 [source_meta.schema.json](../method/contracts/source_meta.schema.json)에 있고, 채워진 예는 [cap-1.meta.json](../fixtures/practice/cap-1.meta.json)이다. `--snapshot`은 원본에서 뽑은 UTF-8 텍스트이고 인용 검사의 기준이 된다.
-- **같은 내용의 웹 본문이 있으면 PDF 대신 그것으로 스냅샷을 만든다.** PDF는 낱말이 줄 끝에서 잘리고, 추출 도구에 따라 표가 깨진다. PDF를 썼으면 추출 도구를 메타에 적고, 사전등록의 `quote_rule`은 `quote-match@0.2.0`으로 한다.
+- **같은 내용의 웹 본문이 있으면 PDF 대신 그것으로 스냅샷을 만든다.** PDF는 낱말이 줄 끝에서 잘리고, 추출 도구에 따라 표가 깨진다. PDF를 썼으면 추출 도구를 메타에 적는다. 사전등록의 `quote_rule`은 자료의 종류와 상관없이 `quote-match@0.3.0`으로 한다.
 - 묶음에는 `public` 등급만 들어간다.
 
 ### 3. 명세
