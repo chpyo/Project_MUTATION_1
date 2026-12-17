@@ -150,13 +150,14 @@ ${files(d)}`,
 seal:()=>`<h2>봉인하고 출처를 지웁니다</h2>
 <p>과업이 모두 끝났습니다. 봉인하면 나온 가설마다 평가 카드가 만들어집니다. 카드에는 무작위 번호만 붙고, 어느 방법에서 나왔는지는 따로 보관됩니다.</p><div class="row">${go("seal","봉인")}</div>`,
 eval_issue:d=>{const p=d.progress;return `<h2>${esc(d.who)}에게 카드를 보냅니다</h2>${count(p.evals_done,p.evals_total,"평가")}
-<p>평가자마다 카드를 다른 순서로 받습니다. 한 사람의 판정에 기대지 않도록 역할도 나눴습니다.</p>
+<p>평가자마다 카드를 다른 순서로 받습니다. 실제 실험에서는 역할마다 서로 다른 AI 세션이 맡고, 앞 사람의 평가를 보지 않습니다. 연습에서는 대역 프로그램 하나가 모두 대신합니다.</p>
 <div class="row">${go("eval_issue","평가 패킷 만들기")}${p.evals_done?alt("rest_evals",`남은 ${p.evals_total-p.evals_done}개 대역에게 맡기기`):""}</div>`},
 eval_work:d=>`<h2>${esc(d.who)}의 과업</h2>${count(d.progress.evals_done,d.progress.evals_total,"평가")}
-${d.written?`<p>제출하면 빠뜨린 카드나 빈칸이 없는지, 종합 점수를 매기지 않았는지 검사합니다.</p><div class="row">${go("submit","평가 제출")}</div>`
+${d.written?`${fake("이 평가는 AI가 쓴 것이 아닙니다.")}<p>제출하면 빠뜨린 카드나 빈칸이 없는지, 종합 점수를 매기지 않았는지 검사합니다.</p><div class="row">${go("submit","평가 제출")}</div>`
 :`${look("<code>cards.json</code>을 보세요. 어느 카드가 어느 방법에서 나왔는지 짐작할 단서가 있나요? 있다면 꼭 의견으로 남겨 주세요.")}<div class="row">${go("standin","대역에게 맡기기")}</div>`}${files(d)}`,
 adjudicate:d=>`<h2>이제 직접 판정합니다</h2>
 <p>평가자들의 의견이 갈린 곳과 반대 의견을 모았습니다. 카드마다 적격인지 정하고 이유를 적습니다. 이 판정은 보고서에서 평가자들의 결과와 <b>따로</b> 실립니다.</p>
+${fake("아래의 평가와 반대 의견은 AI가 생각해서 쓴 것이 아닙니다.")}
 <form id="adj">${d.cards.map((c,i)=>card(c,i)).join("")}<div class="row"><button class="btn go">판정 제출</button></div></form>`,
 unblind:()=>`<h2>맹검을 풉니다</h2><p>어느 카드가 어느 방법에서 나왔는지 공개합니다. 되돌릴 수 없고, 푼 뒤에는 평가를 더 받지 않습니다.</p><div class="row">${go("unblind","승인하고 맹검 풀기")}</div>`,
 report:()=>`<h2>보고서를 만듭니다</h2><p>사전등록한 규칙을 평가 기록에 그대로 적용해 계산합니다.</p><div class="row">${go("report","보고서 만들기")}</div>`,
@@ -167,6 +168,7 @@ finished:d=>`<h2>끝까지 마쳤습니다</h2><p>기록 ${d.events}줄과 모�
 <div class="row">${alt("new","새로 한 번 더 하기")}</div><h3>보고서</h3><div class="sheet">${md(d.report)}</div>`,
 closed:()=>`<h2>이 실험은 종료됐습니다</h2><div class="row">${go("new","새로 시작")}</div>`};
 
+const fake=t=>look(`<b>${t}</b> 연습용 대역이 모든 카드에 똑같이 채운 문구입니다. 평가의 깊이는 보지 말고, 어떤 정보가 있어야 판정할 수 있는지를 봐 주세요.`);
 function count(a,b,n){return `<div class="bar" role="progressbar" aria-valuenow="${a}" aria-valuemax="${b}" aria-label="${n} 진행"><i style="width:${100*a/b}%"></i></div><p class="hint">${n} ${b}개 가운데 ${a}개 마침</p>`}
 function files(d){const n=Object.keys(d.files||{});if(!n.length)return"";if(!n.includes(tab))tab=d.written?"out/"+d.written:n[0];
   return `<div class="tabs" role="tablist">${n.map(x=>`<button role="tab" aria-selected="${x===tab}" data-tab="${esc(x)}">${esc(x.replace("in/",""))}</button>`).join("")}</div>${tab.endsWith(".md")?`<div class="sheet">${md(d.files[tab])}</div>`:`<pre>${esc(d.files[tab])}</pre>`}`}
