@@ -10,8 +10,8 @@ from pathlib import Path
 
 from .contract import changes_outside, check_submission, err, warnings
 from .experiment import Exp
-from .registry import contracts, decided, require_anchor, snapshots
-from .util import (Rejection, UsageError, fold, is_reparse, pretty, read_json, remove_tree, same_or_under, sha256, sha_file,
+from .registry import contracts, decided, identifier_groups, path_hits, require_anchor, snapshots
+from .util import (Rejection, UsageError, fold, is_reparse, long_path, pretty, read_json, remove_tree, same_or_under, sha256, sha_file,
                    strict_json, walk_files)
 
 INSTRUCTION_FILES = ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "AGENTS.override.md")
@@ -19,7 +19,7 @@ AGENT_DIRS = (".claude", ".codex")
 OUT_ALLOWED = {"run": ("submission.json", "notes.md"), "eval": ("record.json", "notes.md")}
 OUT_MAX_BYTES = 5 * 1024 * 1024
 PACKET_FILE_MAX_BYTES = 50 * 1024 * 1024
-COMPARED = ("agent", "agent_version", "model", "effort")  # 사전등록과 글자 그대로 대조하는 프로파일 값
+COMPARED = ("agent", "agent_version", "model", "effort", "tools", "network", "start_mode")  # 사전등록과 글자 그대로 대조하는 값
 FAIL_KINDS = ("session_error", "provider_safeguard", "quota", "budget_exceeded", "operator_abandoned", "other")
 
 
@@ -35,6 +35,9 @@ def check_location(v):
         errs.append(err("location", "packet_root", "패킷 루트가 프로젝트나 Vault의 하위다"))
     if root.exists() and any(root.iterdir()):
         errs.append(err("not_empty", "packet_root", "패킷 루트에 다른 것이 있다. 한 번에 패킷 하나만 둔다"))
+    hits = path_hits(identifier_groups(v), root)
+    if hits:
+        errs.append(err("identifier", "packet_root", "패킷 루트의 경로에 실험을 드러내는 말이 있다: " + ", ".join(hits)))
     h = os.path.normcase(os.path.realpath(home()))
     ambient = {}
     real = Path(os.path.realpath(root))
@@ -146,10 +149,13 @@ def collect(v, ev):
     folder = v.packet_root / d["token"]
     allowed = OUT_ALLOWED["eval" if is_eval(ev) else "run"]
     keep, refused, listing, names = {}, [], {}, set()
+    real = long_path(folder)
     for rel, kind in walk_files(folder) if folder.is_dir() else ():
-        size = (folder / rel).stat().st_size if kind == "file" else 0
-        reason = None
-        if kind != "file":
+        size = (real / rel).stat().st_size if kind == "file" else 0
+        reason, shown = None, rel.encode("utf-8", "backslashreplace").decode()
+        if shown != rel:
+            rel, reason = shown, "기록할 수 없는 이름"
+        elif kind != "file":
             reason = kind
         elif rel.startswith("out/") and rel[4:] not in allowed:
             reason = "허용되지 않은 이름"
@@ -161,8 +167,8 @@ def collect(v, ev):
             refused.append({"path": rel, "reason": reason, "bytes": size})
         else:
             names.add(fold(rel))
-            keep[rel] = folder / rel
-            listing[rel] = sha_file(folder / rel)
+            keep[rel] = real / rel
+            listing[rel] = sha_file(real / rel)
     changed = sorted(r for r, h in d["packet_files"].items() if listing.get(r) != h)
     added = sorted(r for r in listing if not r.startswith("out/") and r not in d["packet_files"])
     if changed and not any(e["data"]["token"] == d["token"] for e in v.of("packet.input_changed")):
@@ -288,7 +294,9 @@ def contract_guide(exp, st, form, sources):
             "| observed | 자료에서 관측된 사실 | evidence 1개 이상 |", "| counter | 불리한 관측 사실 | evidence 1개 이상 |",
             "| inferred | 다른 주장에서 이끌어 낸 추론 | premises(주장 ID) 1개 이상 |",
             "| assumed | 근거 없이 둔 가정 | evidence 금지 |", "| unknown | 확인하지 못한 조건 | evidence 금지 |", "",
-            f"`evidence[].quote`는 자료에 있는 문장을 한 글자도 바꾸지 않고 옮긴다({rule['min_chars']}자 이상). "
+            f"`evidence[].quote`는 자료에 있는 문장을 한 글자도 바꾸지 않고 옮긴다({'' if rule.get('spaces', 'collapse') == 'collapse' else '공백을 빼고 '}"
+            f"{rule['min_chars']}자 이상). "
+            + ("숫자의 가운데에서 자르지 않는다. " if rule.get("number_edges") == "whole" else "") +
             "중간을 생략하려면 인용을 둘로 나눈다.", ""]
     if st["output"] == "stage_output":
         return "\n".join(head + ["## 산출물", "", "`elements[]`에 이 단계의 결과를 항목별로 적고, 근거가 되는 사실은 `claims[]`에 적는다.", ""])
@@ -298,6 +306,7 @@ def contract_guide(exp, st, form, sources):
             "`generated_candidates`에는 검토한 전체 후보 수를 적는다.", "", "`body`의 칸:", "",
             "| 칸 | 내용 | 상한 |", "| --- | --- | --- |", *rows, "", "`human_social_impact`의 칸:", "",
             "| 칸 | 내용 | 상한 |", "| --- | --- | --- |", *impact, "",
+            "`claims`의 번호는 가설마다 C1, C2, …로 빠짐없이 차례로 붙인다. 주장을 빼거나 더했으면 번호와 본문 속 참조를 함께 고친다. "
             "본문에는 분석 기법·프레임워크·절차의 이름과 실행 ID를 쓰지 말고 내용만 적는다. "
             "방법에 관한 메모는 `provenance.notes`에 적는다.", ""]
     if sources:
@@ -333,13 +342,11 @@ def run_submit(v, profile_path, session_logs=()):
     exp = Exp(v, d["experiment"])
     if exp.state != "RUNNING":
         raise Rejection("state", f"{exp.state} 상태의 실험에는 제출할 수 없다. `mwb run close`로 패킷을 회수한다", subject=run_id)
-    profile = read_json(profile_path)
-    bad = contracts(v).errors("profile", profile)
-    if bad:
-        raise UsageError("실행 프로파일 보고가 계약과 맞지 않는다: " + "; ".join(f"{b['pointer']} {b['message']}" for b in bad))
+    profile = read_profile(v, profile_path)
     logs = check_logs(session_logs)
     planned = exp.arms[exp.runs[run_id]["arm"]]["profile"]
-    differs = [k for k in COMPARED if str(profile[k]["value"]).strip() != planned[k].strip()]
+    unknown = [k for k in COMPARED if profile[k]["source"] == "unknown"]  # 모른다고 적은 것은 다르다고 보지 않고 따로 센다
+    differs = [k for k in COMPARED if k not in unknown and str(profile[k]["value"]).strip() != planned[k].strip()]
     raw = read_out(v, ev, "submission.json")
     if raw is None:
         raise UsageError("out/submission.json이 없다. 세션이 끝나지 않았으면 기다리고, 실패했으면 `mwb run close`로 기록한다")
@@ -375,7 +382,7 @@ def run_submit(v, profile_path, session_logs=()):
     ids = ids + [{"type": "token", "value": s["stage_id"]} for s in exp.stages(exp.runs[run_id]["arm"])]  # 단계 이름도 출처의 단서다
     data = dict(tag, hypotheses=[h["local_id"] for h in obj.get("hypotheses", [])],
                 generated=obj.get("generated_candidates", 0), warnings=warnings(obj, ids), resubmissions=len(prior),
-                model_mismatch="model" in differs, profile_mismatch=differs,
+                model_mismatch="model" in differs, profile_mismatch=differs, profile_unknown=unknown,
                 changed_outside=_outside(v, prior, obj), profile={k: x for k, x in profile.items() if k != "schema"})
     files = {f"{base}/submission.json": raw}
     notes = read_out(v, ev, "notes.md")
@@ -385,6 +392,14 @@ def run_submit(v, profile_path, session_logs=()):
     v.commit("submission.accepted", run_id, data, files)
     collect(v, ev)
     return run_id, d["stage"], data
+
+
+def read_profile(v, path):
+    profile = read_json(path)
+    bad = contracts(v).errors("profile", profile)
+    if bad:
+        raise UsageError("실행 프로파일 보고가 계약과 맞지 않는다: " + "; ".join(f"{b['pointer']} {b['message']}" for b in bad))
+    return profile
 
 
 def check_logs(paths):

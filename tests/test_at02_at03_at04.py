@@ -226,7 +226,7 @@ def test_e24_invalid_needs_preregistered_rule(w):
     w.ready()
     w.rejected("exp", "close", w.exp, "--outcome", "invalid", "--rationale", "결과가 마음에 안 든다", "--by", "x", code="rule")
     w.rejected("exp", "close", w.exp, "--outcome", "invalid", "--rule", "INV-9", "--rationale", "x", "--by", "x", code="rule")
-    w.ok("exp", "close", w.exp, "--outcome", "invalid", "--rule", "INV-1", "--rationale", "x", "--by", "x")
+    w.ok("exp", "close", w.exp, "--outcome", "invalid", "--rule", "INV-3", "--rationale", "x", "--by", "x")
     w.rejected("run", "issue", w.exp, code="state")
 
 

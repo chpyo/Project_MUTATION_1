@@ -130,9 +130,15 @@ def is_reparse(path) -> bool:
     return bool(getattr(st, "st_file_attributes", 0) & 0x400)
 
 
+def long_path(path):
+    """Windows가 특별하게 다루는 이름(nul, 끝이 점인 이름)과 긴 경로도 그대로 다룰 수 있는 경로."""
+    p = os.path.abspath(path)
+    return Path("\\\\?\\" + p) if os.name == "nt" and not p.startswith("\\\\") else Path(p)
+
+
 def walk_files(root):
     """재분석점을 따라가지 않고 (상대 경로, 종류)를 낸다. 종류: file | reparse | other"""
-    root = Path(root)
+    root = long_path(root)
     stack = [root]
     while stack:
         d = stack.pop()
@@ -151,7 +157,7 @@ def walk_files(root):
 
 def remove_tree(root):
     """재분석점의 대상은 건드리지 않고 폴더를 지운다."""
-    root = Path(root)
+    root = root if str(root).startswith("\\\\") else long_path(root)
     if is_reparse(root):
         raise UsageError(f"재분석점은 지우지 않는다: {root}")
     for name in os.listdir(root):

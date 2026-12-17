@@ -68,7 +68,14 @@
     "spaces": {
      "enum": [
       "collapse",
-      "ignore_unless_between_digits"
+      "ignore_unless_between_digits",
+      "ignore_unless_numeric"
+     ]
+    },
+    "number_edges": {
+     "enum": [
+      "any",
+      "whole"
      ]
     }
    },

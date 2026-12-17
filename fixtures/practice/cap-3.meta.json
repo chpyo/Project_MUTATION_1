@@ -1,0 +1,21 @@
+{
+ "schema": "mutation.source_meta/0.2",
+ "case_id": "CASE-0001",
+ "title": "[TEST] 가상 문서 cap-3",
+ "origin": "지어낸 자료",
+ "collected_at": "2026-12-16",
+ "collected_by": "연습",
+ "collection_track": "capability",
+ "collection_note": "연습용으로 지어냄",
+ "collector_knew_firm": false,
+ "classification": "public",
+ "use_restriction": "시험 전용",
+ "contains_personal_data": false,
+ "test_data": true,
+ "snapshot": {
+  "extractor": "직접 작성",
+  "extractor_version": "-",
+  "manual_edits": "없음",
+  "fidelity_check": "전체 대조"
+ }
+}

@@ -244,7 +244,7 @@ def test_copy_restore_and_regenerate(w):
     w.complete()
     h = w.anchor()
     derived = w.vault_dir / "derived" / w.exp
-    before = {p.name: sha_file(p) for p in derived.iterdir()}
+    before = {p.name: sha_file(p) for p in derived.iterdir() if not p.name.startswith("adjudication")}  # 판정용 정리는 해제 전에만 만든다
     assert set(before) == {"report.md", "hypotheses.md", "cards.csv", "verdicts.csv", "pairs.csv", "summary.json"}
     copy = w.tmp / "restored"
     shutil.copytree(w.vault_dir, copy)

@@ -108,7 +108,7 @@ def test_card_order_is_random_per_slot(sealed):
 def put_record(w, role, slot, tweak, code):
     w.put(w.record(role, tweak), "record.json")
     extra = ["--slot", slot] if slot else []
-    return w.rejected("eval", "submit", w.exp, "--role", role, *extra, code=code, kind="evalrecord.rejected")
+    return w.rejected("eval", "submit", w.exp, "--role", role, *extra, *w.who(role), code=code, kind="evalrecord.rejected")
 
 
 def test_e22_assessor_contract(sealed):
@@ -130,7 +130,7 @@ def test_e22_assessor_contract(sealed):
     assert len(list((w.vault_dir / "experiments/EXP-0001/eval/assessor-A1/a1").glob("rejected-*.json"))) == 12
     w.put(w.record("assessor", lambda t, c: t["items"][0]["novelty"].update(
         value="기존 인식", citation={"source_id": w.src["cap-2"], "quote": "정기 교체 계약은 아직 없다"})), "record.json")
-    w.ok("eval", "submit", w.exp, "--role", "assessor", "--slot", "A1")
+    w.ok("eval", "submit", w.exp, "--role", "assessor", "--slot", "A1", "--profile", w.profile())
     w.rejected("eval", "issue", w.exp, "--role", "assessor", "--slot", "A1", code="already_accepted")
 
 

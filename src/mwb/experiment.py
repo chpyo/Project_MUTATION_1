@@ -1,5 +1,6 @@
 """실험: 사전등록, 상태, 봉인, 해제, 종료. 상태는 원장에서 유도한다. (F-04, F-05, F-09, F-11)"""
 import random
+import re
 import secrets
 
 from . import __version__
@@ -97,7 +98,8 @@ class Exp:
             for r in self.runs:
                 evs = [e for e in self.v.events if e["subject"] == r and not e["kind"].endswith(".rejected")]
                 if rule["kind"] == "packet_input_changed":
-                    hit = any(e["kind"] == "packet.input_changed" for e in evs)
+                    used = {e["data"]["token"] for e in evs if e["kind"] == "submission.accepted"}  # 버린 시도는 결과에 들어가지 않는다
+                    hit = any(e["kind"] == "packet.input_changed" and e["data"]["token"] in used for e in evs)
                 elif rule["kind"] == "workbench_version_changed":
                     hit = any(e["wb"]["code_sha256"] != self.rec["workbench"]["code_sha256"] for e in evs)
                 elif rule["kind"] in ("model_mismatch", "profile_mismatch"):
@@ -261,10 +263,17 @@ def _semantics(v, rec, specs):
     fixed = static_text(contracts(v), rec, {k: specs[r] for k, r in rec["evaluation_instructions"].items()},
                         specs[rec["rubric"]]["body"])
     hits = identifier_scan([{"type": "token", "value": x} for x in labels], fixed)
+    hits += [x for x in labels if re.fullmatch(r"C?\d+", x, re.I)]  # 카드의 주장 번호, 실험 번호와 겹친다
     if hits:
         add("arm_label_reserved", "/arms", "평가 패킷에 나오는 말과 같은 라벨이다. 다른 이름을 쓴다: " + ", ".join(hits))
+    if identifier_scan([{"type": "pattern", "value": r"RUN-\d{4,}"}], fixed):
+        add("run_id_reserved", "/evaluation_instructions", "평가 지시문·평가 기준·묶는 지침에 실행 ID 모양(RUN-0001)의 글이 있다. 같은 번호의 실행이 생기면 "
+            "봉인 뒤 평가를 발급할 수 없다")
     groups = identifier_groups(v)
     for a in rec["arms"]:
+        for s in specs[a["procedure"]]["body"]["stages"]:
+            if identifier_scan(groups[a["role"]], s["stage_id"]):
+                add("identifier", f"/arms/{a['label']}/{s['stage_id']}", "단계 ID가 패킷에 나가는데 실험 설계를 드러낸다")
         if identifier_scan(groups[a["role"]], "\n".join(a["profile"].values())):
             add("identifier", f"/arms/{a['label']}/profile", "시작 안내에 들어갈 값에 실험 설계를 드러내는 식별자가 있다")
     rubric = specs[rec["rubric"]]["body"]
@@ -354,10 +363,14 @@ def make_card(anon, case_id, h, form):
                         "premises": [ids[p] for p in c.get("premises", [])]} for c in h["claims"]]}
 
 
-def hypothesis_path(exp, arm, h):
-    """경로는 그 가설을 낸 단계의 표시에서 붙인다(FR-51)."""
-    stages = exp.stages(arm)
-    sid = h["derived_from"].split("#")[0] if h.get("derived_from") else stages[-1]["stage_id"]
+def hypothesis_path(exp, run_id, h):
+    """경로는 그 가설을 처음 낸 단계의 표시에서 붙인다(FR-51). 고친 단계가 여럿이면 끝까지 거슬러 올라간다."""
+    stages = exp.stages(exp.runs[run_id]["arm"])
+    sid = stages[-1]["stage_id"]
+    while h.get("derived_from"):
+        sid, lid = h["derived_from"].split("#")
+        files = exp.stage_info(run_id, sid)["accepted"]["files"]
+        h = next(x for x in exp.v.json(next(f for f in files if f.endswith("/submission.json")))["hypotheses"] if x["local_id"] == lid)
     return next(s["path"] for s in stages if s["stage_id"] == sid)
 
 
@@ -380,8 +393,8 @@ def seal(v, eid, control_path=None):
         r = exp.runs[run_id]
         for h in submission_of(exp, run_id)["hypotheses"]:
             entries.append(({"run_id": run_id, "arm": r["arm"], "replicate": r["replicate"], "case_id": r["case_id"],
-                             "local_id": h["local_id"], "path": hypothesis_path(exp, r["arm"], h), "control": None}, h))
-    controls = _control_cards(exp, control_path, {f"{m['run_id']}#{m['local_id']}" for m, _ in entries})
+                             "local_id": h["local_id"], "path": hypothesis_path(exp, run_id, h), "control": None}, h))
+    controls = _control_cards(exp, control_path, {f"{m['run_id']}#{m['local_id']}": m["case_id"] for m, _ in entries if m["run_id"] not in mech})
     for c in controls:
         entries.append(({"control": {"kind": c["control_kind"], "duplicate_of": c.get("duplicate_of")},
                          "case_id": c["case_id"]}, c))
@@ -421,13 +434,15 @@ def _control_cards(exp, path, known):
             if set(c["body"]) != {f["id"] for f in form["fields"]} or \
                     set(c["human_social_impact"]) != {f["id"] for f in form["impact_items"]}:
                 errs.append(err("form", at, "가설 양식과 칸이 다르다"))
-            ids = {x["claim_id"] for x in c["claims"]}
+            ids = [x["claim_id"] for x in c["claims"]]
+            if ids != [f"C{n}" for n in range(1, len(ids) + 1)]:
+                errs.append(err("claim_order", at, "주장 ID는 C1부터 차례로 붙인다"))
             if any(p not in ids for x in c["claims"] for p in x.get("premises", [])):
                 errs.append(err("premise_unknown", at, "전제 주장이 없다"))
             if c["case_id"] not in exp.ev["data"]["cases"]:
                 errs.append(err("case", at, "이 실험의 사례가 아니다"))
-            if c["control_kind"] == "duplicate" and c.get("duplicate_of") not in known:
-                errs.append(err("duplicate_of", at, "원본 가설(RUN-…#H…)이 이 실험에 없다"))
+            if c["control_kind"] == "duplicate" and known.get(c.get("duplicate_of")) != c["case_id"]:
+                errs.append(err("duplicate_of", at, "원본 가설(RUN-…#H…)이 이 사례의 유효한 실행에 없다"))
             if identifier_scan([{"type": "token", "value": r} for r in exp.runs], card_text(c)):
                 errs.append(err("run_id_in_body", at, "실행 ID를 쓸 수 없다"))
     if errs:
@@ -477,6 +492,17 @@ def unblind(v, eid):
     v.commit("exp.unblinded", eid, {}, actor="operator")
 
 
+def _rule_met(exp, rule_id):
+    kind = next(r["kind"] for r in exp.rec["invalidation_rules"] if r["id"] == rule_id)
+    if kind == "operator_judged":
+        return True
+    mech = exp.mechanical_invalid()
+    if kind != "min_valid_runs":
+        return any(rule_id in ids for ids in mech.values())
+    can = [exp.runs[r]["arm"] for r in exp.runs if r not in mech and exp.run_status(r)[0] != "failed"]  # 아직 유효할 수 있는 실행
+    return any(can.count(a) < exp.rec["min_valid_runs_per_arm"] for a in exp.arms)
+
+
 def close(v, eid, outcome, rationale, by, rule=None):
     exp = Exp(v, eid)
     if exp.state in CLOSED:
@@ -488,6 +514,8 @@ def close(v, eid, outcome, rationale, by, rule=None):
     if outcome == "invalid":
         if rule not in {r["id"] for r in exp.rec["invalidation_rules"]}:
             raise Rejection("rule", "사전등록에 있는 무효 규칙의 ID를 인용해야 한다", subject=eid)
+        if not _rule_met(exp, rule):
+            raise Rejection("rule_not_met", "기계 판정 규칙인데 그 조건에 걸린 사실이 원장에 없다. 그만두려면 aborted로 종료한다", subject=eid)
         v.commit("exp.invalidated", eid, data, actor="operator")
     else:
         v.commit("exp.aborted", eid, data, actor="operator")

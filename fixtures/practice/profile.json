@@ -1,0 +1,43 @@
+{
+ "schema": "mutation.profile/0.2",
+ "agent": {
+  "value": "연습용 대역",
+  "source": "observed"
+ },
+ "agent_version": {
+  "value": "1",
+  "source": "observed"
+ },
+ "model": {
+  "value": "없음",
+  "source": "observed"
+ },
+ "effort": {
+  "value": "없음",
+  "source": "observed"
+ },
+ "tools": {
+  "value": "없음",
+  "source": "observed"
+ },
+ "network": {
+  "value": "없음",
+  "source": "observed"
+ },
+ "start_mode": {
+  "value": "명령",
+  "source": "observed"
+ },
+ "sessions": {
+  "value": 0,
+  "source": "observed"
+ },
+ "usage": {
+  "value": "없음",
+  "source": "observed"
+ },
+ "extra_input": {
+  "value": false,
+  "source": "observed"
+ }
+}

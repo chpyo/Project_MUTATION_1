@@ -1,0 +1,215 @@
+# 연습: 처음부터 보고서까지
+
+가상 자료로 실험 하나를 끝까지 해 본다. 에이전트와 평가자의 일은 **연습용 대역**이 대신한다. 형식만 맞는 가짜 글을 쓰는 작은 프로그램이고, 모델이나 네트워크를 쓰지 않는다. 나온 숫자에는 아무 뜻이 없다.
+
+명령은 **PowerShell 창 하나**에서 위에서부터 차례로 실행한다. 창을 닫았으면 0번을 다시 하고 멈춘 곳부터 잇는다. 어디까지 했는지 모르겠으면 `mwb status`를 친다.
+
+막히거나 설명이 모자란 곳이 있으면 몇 번에서 그랬는지 적어 둔다. 그 기록이 MVP 인수 조건의 하나다([08 §9.5](../08_MVP_PRD.md)).
+
+## 0. 준비
+
+설치는 [사용 안내](USAGE.md#설치)에 있다. 프로젝트 폴더로 가서 연습용 위치를 정한다.
+
+```powershell
+cd C:\Users\chpyo\Project_MUTATION
+```
+
+```powershell
+$practice = "C:\Users\chpyo\wb_practice"
+```
+
+```powershell
+$env:MWB_VAULT = "$practice\vault"
+```
+
+```powershell
+Set-Alias mwb "$pwd\.venv\Scripts\mwb.exe"
+```
+
+```powershell
+function Invoke-StandIn { & "$pwd\.venv\Scripts\python.exe" fixtures\practice\stand_in.py (Get-ChildItem "$practice\packets" -Directory).FullName }
+```
+
+## 1. Vault, 사례, 자료
+
+Vault는 기록이 쌓이는 폴더이고, packets는 에이전트에게 줄 폴더가 하나씩 놓이는 곳이다.
+
+```powershell
+mwb init --project . --packet-root "$practice\packets"
+```
+
+```powershell
+mwb case add --name "가상 기업" --usage development --stage V0 --test-data
+```
+
+```powershell
+foreach ($n in "cap-1","cap-2","cap-3","need-1","need-2","need-3") { mwb source add --meta "fixtures\practice\$n.meta.json" --original "fixtures\sources\$n.txt" --snapshot "fixtures\sources\$n.txt" }
+```
+
+```powershell
+mwb bundle freeze --case CASE-0001 --sources "SRC-0001,SRC-0002,SRC-0003,SRC-0004,SRC-0005,SRC-0006"
+```
+
+## 2. 명세 등록과 승인
+
+시험용 명세와 규칙 19개를 등록하고 검토와 승인을 기록한다. 1~2분 걸린다.
+
+```powershell
+foreach ($f in @("method\rules\quote-match-0.2.0.json","method\rules\identifiers.json") + (Get-ChildItem fixtures\method\*.json).FullName) { $ref = @(mwb spec register $f)[0]; mwb decide --kind spec_review --target $ref --reviewer ai_session --same-session yes --text "연습" --rationale "연습" --by "연습"; mwb decide --kind spec_approval --target $ref --text "승인" --rationale "연습" --by "연습" }
+```
+
+## 3. 사전등록과 고정점
+
+실험 조건을 먼저 고정한다. 무엇을 정하는지 [prereg.json](../fixtures/practice/prereg.json)을 열어 본다.
+
+```powershell
+mwb exp prereg fixtures\practice\prereg.json
+```
+
+```powershell
+mwb decide --kind prereg_approval --target EXP-0001/v1 --text "승인" --rationale "연습" --by "연습"
+```
+
+고정점은 지금까지의 기록을 대표하는 해시 한 줄이다.
+
+```powershell
+mwb anchor
+```
+
+실제 실험에서는 가운데 줄의 해시를 이 PC 밖(종이, 사진)에 남기고 선언한다. 연습에서는 남기지 않고 선언만 한다.
+
+```powershell
+mwb anchor --declared @(mwb anchor)[1] --medium "연습이라 남기지 않음"
+```
+
+## 4. 실행
+
+세 명령이 한 바퀴다. 패킷을 발급하고, 대역이 `out\submission.json`을 쓰고, 제출한다. **첫 바퀴는 하나씩** 하면서 `packets` 안에 생긴 폴더의 `BRIEF.md`와 `CONTRACT.md`를 열어 본다.
+
+```powershell
+mwb run issue EXP-0001
+```
+
+```powershell
+Invoke-StandIn
+```
+
+```powershell
+mwb run submit --profile fixtures\practice\profile.json
+```
+
+남은 네 바퀴는 한 번에 돌린다.
+
+```powershell
+foreach ($i in 1..4) { mwb run issue EXP-0001; Invoke-StandIn; mwb run submit --profile fixtures\practice\profile.json }
+```
+
+```powershell
+mwb status
+```
+
+다음 할 일이 `exp seal`이면 실행이 끝난 것이다.
+
+## 5. 봉인과 평가
+
+봉인하면 가설마다 출처를 지운 평가 카드가 만들어진다.
+
+```powershell
+mwb exp seal EXP-0001
+```
+
+```powershell
+mwb anchor --declared @(mwb anchor)[1] --medium "연습이라 남기지 않음"
+```
+
+평가자 하나를 해 본다. 제출하기 전에 `packets` 안의 `cards.json`에서 어느 카드가 어느 방법에서 나왔는지 알아볼 수 있는지 살펴본다. 알 수 없어야 한다.
+
+```powershell
+mwb eval issue EXP-0001 --role assessor --slot A1
+```
+
+```powershell
+Invoke-StandIn
+```
+
+```powershell
+mwb eval submit EXP-0001 --role assessor --slot A1 --profile fixtures\practice\profile.json
+```
+
+`--profile`은 누가 평가했는지의 보고다.
+
+나머지 평가자, 적대적 검토자, 군집 판정자 둘:
+
+```powershell
+foreach ($x in @("assessor","A2"),@("adversarial","R1"),@("cluster","J1"),@("cluster","J2")) { mwb eval issue EXP-0001 --role $x[0] --slot $x[1]; Invoke-StandIn; mwb eval submit EXP-0001 --role $x[0] --slot $x[1] --profile fixtures\practice\profile.json }
+```
+
+운영자의 근거 검토:
+
+```powershell
+mwb eval issue EXP-0001 --role operator_review
+```
+
+```powershell
+Invoke-StandIn
+```
+
+```powershell
+mwb eval submit EXP-0001 --role operator_review
+```
+
+## 6. 판정
+
+마지막 출력에 나온 두 파일을 연다. `adjudication.md`는 평가자끼리 다르게 본 곳의 정리이고, `adjudication.json`은 채울 양식이다.
+
+```powershell
+notepad "$env:MWB_VAULT\derived\EXP-0001\adjudication.md"
+```
+
+```powershell
+notepad "$env:MWB_VAULT\derived\EXP-0001\adjudication.json"
+```
+
+카드마다 `"operator_eligible": null`을 `true`나 `false`로 바꾸고 `"basis"`의 따옴표 안에 이유를 적은 뒤 저장한다.
+
+```powershell
+mwb eval submit EXP-0001 --role adjudication --file "$env:MWB_VAULT\derived\EXP-0001\adjudication.json"
+```
+
+거부되면 어느 칸이 문제인지 나온다. 고쳐서 다시 낸다.
+
+```powershell
+mwb anchor --declared @(mwb anchor)[1] --medium "연습이라 남기지 않음"
+```
+
+## 7. 해제와 보고
+
+```powershell
+mwb decide --kind unblind_approval --target EXP-0001 --text "승인" --rationale "연습" --by "연습"
+```
+
+```powershell
+mwb exp unblind EXP-0001
+```
+
+```powershell
+mwb exp report EXP-0001
+```
+
+```powershell
+notepad "$env:MWB_VAULT\derived\EXP-0001\report.md"
+```
+
+첫머리에 "시험용 — 연구 기록 아님"이 있고, 반복을 한 번만 했으므로 "기준선 없음 — 해석 불가"가 나와야 한다.
+
+## 8. 점검
+
+```powershell
+mwb verify --anchor @(mwb anchor)[1]
+```
+
+`[실패]`가 없으면 끝이다. 연습 폴더 `wb_practice`는 지워도 된다.
+
+## 더 해 보기: 손으로 쓴 제출 하나
+
+인수 시험 AT-01에는 사람이 직접 쓴 제출이 하나 필요하다. 새 연습 폴더로 0~3번을 다시 하고, 4번의 첫 바퀴에서 `Invoke-StandIn` 대신 패킷의 `BRIEF.md`와 `CONTRACT.md`만 보고 `out\submission.json`을 직접 쓴다. 거부되면 나온 이유를 보고 고친다. 재제출은 한 번까지다. 프로파일의 `agent`는 "사람"으로 적은 사본을 쓴다.

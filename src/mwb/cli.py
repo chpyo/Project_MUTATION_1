@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, evaluation, experiment, packet, registry, report
-from .util import Rejection, UsageError
+from .util import Rejection, UsageError, read_json
 from .vault import Vault
 
 OK, USAGE, REJECTED, VERIFY_FAILED = 0, 1, 2, 3
@@ -96,11 +96,16 @@ def build_parser():
     q.add_argument("--role", required=True, choices=[*evaluation.ROLES, "adjudication"])
     q.add_argument("--slot")
     q.add_argument("--file")
+    q.add_argument("--profile", help="평가 세션의 프로파일 보고 JSON(운영자 검토와 판정에는 필요 없다)")
     return p
 
 
 # 각 함수는 화면에 보일 줄의 목록을 돌려준다.
 def c_init(a):
+    rules = Path(a.project) / "method" / "rules" / "identifiers.json"
+    hits = registry.path_hits(read_json(rules)["body"]["groups"], Path(a.packet_root).resolve()) if rules.is_file() else []
+    if hits:
+        raise UsageError("패킷 루트의 경로에 실험을 드러내는 말이 있다. 세션이 이 경로를 본다: " + ", ".join(hits))
     v = Vault.create(a.vault, a.project, a.packet_root)
     return [f"Vault를 만들었다: {v.root}", "구조와 탐지하지 못하는 것의 목록은 VAULT.md에 있다."]
 
@@ -186,8 +191,12 @@ def c_evissue(v, a):
 
 
 def c_evsubmit(v, a):
-    evaluation.eval_submit(v, a.exp, a.role, a.slot, a.file)
-    more = [" 다음 단계 전에 `mwb anchor`로 고정점을 남기고 선언한다."] if a.role == "adjudication" else []
+    evaluation.eval_submit(v, a.exp, a.role, a.slot, a.file, a.profile)
+    if a.role == "adjudication":
+        return ["평가 기록을 수락했다.", "다음 단계 전에 `mwb anchor`로 고정점을 남기고 선언한다."]
+    folder = evaluation.adjudication_sheet(v, a.exp)
+    more = [f"필요한 평가 기록이 모두 모였다. 불일치 정리: {folder / 'adjudication.md'}",
+            f"판정 양식을 채운 뒤 낸다: mwb eval submit {a.exp} --role adjudication --file {folder / 'adjudication.json'}"] if folder else []
     return ["평가 기록을 수락했다.", *more]
 
 

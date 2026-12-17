@@ -29,3 +29,7 @@
 ## 결정
 
 [DECISIONS_REQUIRED.md](../DECISIONS_REQUIRED.md)의 D-16. 사용자가 규칙 후보를 승인해 `quote-match@0.2.0`으로 만들었다([ADR-0013](../adr/ADR-0013-quote-match-for-pdf.md)).
+
+## 추가 측정 (2026-12-17)
+
+숫자의 가운데에서 잘라 낸 인용이 `0.1.0`과 `0.2.0`에서 통과했다. 이를 막는 `0.3.0`의 수치는 [ADR-0014](../adr/ADR-0014-quote-number-edges.md)에 있다.

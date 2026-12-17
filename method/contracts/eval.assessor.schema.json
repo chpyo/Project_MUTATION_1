@@ -36,26 +36,32 @@
          "minLength": 1
         },
         "sub_item": {
-         "type": "string"
-        },
-        "claim_examined": {
          "type": "string",
          "minLength": 1
         },
+        "claim_examined": {
+         "type": "string",
+         "pattern": "\\S"
+        },
         "supporting": {
-         "type": "string"
+         "type": "string",
+         "pattern": "\\S"
         },
         "opposing": {
-         "type": "string"
+         "type": "string",
+         "pattern": "\\S"
         },
         "conditions": {
-         "type": "string"
+         "type": "string",
+         "pattern": "\\S"
         },
         "unknowns": {
-         "type": "string"
+         "type": "string",
+         "pattern": "\\S"
         },
         "further_verification": {
-         "type": "string"
+         "type": "string",
+         "pattern": "\\S"
         },
         "verdict": {
          "type": "string",
@@ -96,7 +102,7 @@
        },
        "basis": {
         "type": "string",
-        "minLength": 1
+        "pattern": "\\S"
        },
        "citation": {
         "type": "object",
@@ -131,7 +137,7 @@
        },
        "basis": {
         "type": "string",
-        "minLength": 1
+        "pattern": "\\S"
        }
       },
       "required": [

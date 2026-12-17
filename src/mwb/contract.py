@@ -47,6 +47,8 @@ def _explain(e):
         extra = [k for k in e.instance if k not in e.schema.get("properties", {})]
         names = ", ".join(re.sub(r"[^\w.-]", "?", k)[:30] for k in extra[:5])
         return [err("unexpected", at, f"계약에 없는 항목: {names}")]
+    if v == "pattern" and e.validator_value == r"\S":
+        return [err("blank", at, "비어 있다. 해당하는 것이 없으면 '없음'이라고 적는다")]
     rule = {"type": f"형식은 {e.validator_value}여야 한다", "enum": f"허용 값: {e.validator_value}",
             "const": f"값은 {e.validator_value!r}여야 한다", "pattern": f"형태가 {e.validator_value}와 맞지 않는다",
             "minLength": "비어 있다", "minItems": f"항목이 {e.validator_value}개 이상이어야 한다",
@@ -61,12 +63,29 @@ def quote_normalize(text, rule):
     text = re.sub(f"[{chars}]+", " ", unicodedata.normalize(rule["unicode_form"], text)).strip()
     if rule.get("spaces") == "ignore_unless_between_digits":  # PDF는 낱말을 아무 데서나 자른다(ADR-0013)
         text = re.sub(r"(?<!\d) | (?!\d)", "", text)
+    if rule.get("spaces") == "ignore_unless_numeric":  # "2. 5"와 "2.5", "3 -5"와 "3-5"를 구분한다(ADR-0014)
+        text = re.sub(r"(?<![\d.,-]) | (?![\d.,-])", "", text)
     return text
 
 
 def quote_found(snapshot, quote, rule):
-    q = quote_normalize(quote, rule)
-    return len(q) >= rule["min_chars"] and q in quote_normalize(snapshot, rule)
+    q, s = quote_normalize(quote, rule), quote_normalize(snapshot, rule)
+    if len(q) < rule["min_chars"]:
+        return False
+    at = s.find(q)
+    while at >= 0:
+        if rule.get("number_edges") != "whole" or not _cuts_number(s, at, at + len(q)):
+            return True
+        at = s.find(q, at + 1)
+    return False
+
+
+def _cuts_number(s, a, b):
+    """s[a:b]의 양 끝이 숫자 한가운데이거나 음수 부호를 떼어 냈는가(ADR-0014). "15%"에서 "5%", "12,300"에서 "300"."""
+    left = re.search(r"(\d[.,]?|[-\u2212\u25b3\u25b2])$", s[max(0, a - 2):a]) and re.match(r"\d", s[a:])
+    left = left or (s[a - 1:a].isdigit() and re.match(r"[.,]\d", s[a:b]))
+    right = re.search(r"\d$", s[a:b]) and re.match(r"[.,]?\d", s[b:])
+    return bool(left or right or (re.search(r"\d[.,]$", s[a:b]) and s[b:b + 1].isdigit()))
 
 
 def identifier_hit(entry, text):
@@ -144,6 +163,8 @@ def check_hypothesis_content(h, at, form, snapshots, rule, run_ids):
         errs.append(err("too_long", at + "/title", f"{form['title_max_chars']}자를 넘는다"))
     if identifier_scan([{"type": "token", "value": r} for r in run_ids], card_text(h)):
         errs.append(err("run_id_in_body", at, "제목·본문·주장·인용에 실행 ID(이 실험의 것과 같은 문자열)를 쓸 수 없다"))
+    if [c["claim_id"] for c in h["claims"]] != [f"C{i}" for i in range(1, len(h["claims"]) + 1)]:
+        errs.append(err("claim_order", at + "/claims", "주장 ID는 C1부터 빠짐없이 차례로 붙인다. 평가 카드에서 번호가 달라지면 본문의 참조가 어긋난다"))
     return errs + check_claims(h["claims"], at + "/claims", snapshots, rule)
 
 

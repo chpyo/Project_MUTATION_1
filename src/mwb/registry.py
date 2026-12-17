@@ -152,6 +152,11 @@ def identifier_groups(v):
     return read_json(v.project / "method" / "rules" / "identifiers.json")["body"]["groups"]
 
 
+def path_hits(groups, path):
+    """세션은 작업 폴더의 경로를 본다. 거기에 실험을 드러내는 식별자가 있는가(FR-38)."""
+    return sorted({x for g in groups.values() for x in identifier_scan(g, str(path))})
+
+
 def load_spec(v, ref):
     e = v.last("spec.registered", subject=ref)
     if not e:

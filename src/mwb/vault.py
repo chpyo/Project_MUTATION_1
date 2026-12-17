@@ -7,6 +7,7 @@ import json
 import os
 import secrets
 import sys
+import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -320,6 +321,7 @@ class Vault:
         files, bad = {}, []
         for e in events:
             files.update(e["files"])
+        gone = lambda rel: any(rel.startswith(f"evidence/{s}/") or rel.endswith(f"/in/evidence/{s}.txt") for s in redacted)
 
         def actual(rel):
             try:
@@ -330,11 +332,14 @@ class Vault:
             found = dict(zip(files, pool.map(actual, files)))
         for rel, sha in files.items():
             if found[rel] is None:
-                if not any(rel.startswith(f"evidence/{s}/") for s in redacted):
+                if not gone(rel):
                     bad.append(f"없음: {rel}")
             elif found[rel] != sha:
                 bad.append(f"해시 다름: {rel}")
         add("2 기록 파일", not bad, "; ".join(bad) or f"파일 {len(files)}개")
+        left = [rel for rel in files if redacted and gone(rel) and found[rel]]
+        if left:
+            res.append(("2 기록 파일", "warn", f"삭제하기로 한 자료의 남은 사본 {len(left)}개: " + "; ".join(left)))
         bad = self._check_refs(events)
         add("3 참조", not bad, "; ".join(bad))
         extra = [r for r, _ in walk_files(self.root) if r.split("/")[0] not in NOT_RECORDS and r not in files]
@@ -402,6 +407,8 @@ class _Writing:
                     pid, started = int(lock["pid"]), lock.get("started")
                 except (ValueError, KeyError, TypeError, FileNotFoundError, PermissionError):
                     pid, started = -1, None
+                    if self._just_made():
+                        raise UsageError("다른 쓰기 명령이 진행 중이다(막 시작했다). 잠시 뒤 다시 한다") from None
                 # 번호가 재사용됐으면 시작 시각이 다르다. 남의 프로세스라 시각을 읽을 수 없는 경우도 mwb가 아니다
                 if pid_alive(pid) and (started is None or pid_started(pid) == started):
                     raise UsageError(f"다른 쓰기 명령이 진행 중이다(프로세스 {pid})") from None
@@ -416,6 +423,13 @@ class _Writing:
             self.__exit__()
             raise
         return self.v
+
+    def _just_made(self):
+        """잠금 파일을 만들고 내용을 쓰기 전의 짧은 틈인가."""
+        try:
+            return time.time() - self.v.lock_path.stat().st_mtime < 10
+        except OSError:
+            return False
 
     def __exit__(self, *_):
         self.v.writable = False

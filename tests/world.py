@@ -2,6 +2,7 @@
 import copy
 import json
 import shutil
+import sys
 from pathlib import Path
 
 from mwb import cli
@@ -9,9 +10,10 @@ from mwb.experiment import Exp
 from mwb.vault import Vault
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "fixtures" / "practice"))
+import stand_in  # noqa: E402  연습용 대역과 같은 가짜 결과를 쓴다
 TEST_SPECS = ["OP-02", "OP-04", "OP-05", "RO-02", "brief-m1-s1", "brief-m1-s2a", "brief-m1-s2b", "brief-m1-s3", "brief-general",
               "eval-assessor", "eval-adversarial", "eval-cluster", "eval-operator", "m1-test", "general-test", "form-test", "rubric-test"]
-QUOTES = {"cap": "UV 평판 출력기 6대", "need": "작업 안내물의 갱신이 공정 변경보다 평균 3주 늦다"}
 
 
 def dump(path, obj):
@@ -159,7 +161,7 @@ class World:
     def profile(self, **over):
         v = lambda x, s="self-reported": {"value": x, "source": s}
         p = {"schema": "mutation.profile/0.2", **{k: v("가상") for k in ("agent", "agent_version", "model", "effort", "tools", "network", "start_mode")},
-             "agent": v("가상 에이전트"), "agent_version": v("0"), "effort": v("보통"), "model": v("가상 모델"), "sessions": v(1), "usage": v("모름", "unknown"), "extra_input": v(False)}
+             "agent": v("가상 에이전트"), "agent_version": v("0"), "effort": v("보통"), "model": v("가상 모델"), "tools": v("파일 읽기·쓰기"), "network": v("없음"), "start_mode": v("새 세션"), "sessions": v(1), "usage": v("모름", "unknown"), "extra_input": v(False)}
         p.update(over)
         return dump(self.tmp / "profile.json", p)
 
@@ -168,42 +170,15 @@ class World:
         e = self.v.of("packet.issued")[-1]
         return e["subject"], e["data"]["stage"]
 
-    def claims(self, quote_cap=QUOTES["cap"], quote_need=QUOTES["need"]):
-        return [{"claim_id": "C1", "type": "observed", "text": "대상 기업은 평판 출력기 6대를 보유한다.", "evidence": [{"source_id": self.src["cap-1"], "quote": quote_cap}]},
-                {"claim_id": "C2", "type": "observed", "text": "안내물 갱신이 평균 3주 늦다.", "evidence": [{"source_id": self.src["need-1"], "quote": quote_need}]},
-                {"claim_id": "C3", "type": "inferred", "text": "출력·설치 역량은 안내물 정기 갱신에 쓸 수 있다.", "premises": ["C1", "C2"]},
-                {"claim_id": "C4", "type": "assumed", "text": "구매자는 정기 관리비를 낼 의사가 있다."},
-                {"claim_id": "C5", "type": "unknown", "text": "갱신 빈도는 확인하지 못했다."}]
-
     def hypothesis(self, lid, title, derived=None):
-        h = {"local_id": lid, "title": title, "body": {
-            "problem_need": "작업장 안내물의 갱신이 늦다.", "capability": "대형 출력과 설치.", "novel_relationship": f"{title}: 인쇄 역량과 갱신 필요의 연결.",
-            "mechanism": "변경이 생기면 묶음으로 다시 만들어 교체한다.", "actors_transaction": "제조시설이 정기 관리비를 낸다.",
-            "economic_logic": "미검증.", "falsification_experiment": "갱신이 드물면 틀린 것이다."},
-            "human_social_impact": {"user_benefit": "작업자의 이해", "human_capability": "설치 인력의 활용", "employment": "변화 작음",
-                                    "social_externality": "폐기물 증가 가능", "harms": "확인된 것 없음. 자료에 단서가 없다"},
-            "claims": self.claims(), "provenance": {"notes": "시험용"}}
-        if derived:
-            h["derived_from"] = derived
-        return h
+        return stand_in.hypothesis(self.src, lid, title, derived)
 
     def good(self, n=2):
         """열린 패킷에 맞는 올바른 제출물."""
         run, stage = self.ids()
-        self.src = {i["title"].split()[-1]: i["source_id"] for i in json.loads((self.live / "in/evidence/index.json").read_bytes())}
-        brief = (self.live / "BRIEF.md").read_text("utf-8")
-        assert run in brief
-        schema = json.loads((self.live / "contract.schema.json").read_bytes())
-        if "elements" in schema["properties"]:
-            return {"schema": "mutation.stage_output/0.2", "run_id": run, "stage_id": stage,
-                    "elements": [{"element_id": "E1", "kind": "function", "text": "물리적 정보의 제작과 설치"}], "claims": self.claims()}
-        prior = sorted((self.live / "in" / "stages").glob("S2*.json")) if (self.live / "in" / "stages").exists() else []
-        if prior:
-            src = [(p.stem, h) for p in prior for h in json.loads(p.read_bytes())["hypotheses"]]
-            hyps = [self.hypothesis(f"H{i}", h["title"], f"{s}#{h['local_id']}") for i, (s, h) in enumerate(src, 1)]
-        else:
-            hyps = [self.hypothesis(f"H{i}", f"정기 갱신 방안 {'가나다라마바사'[i - 1]}") for i in range(1, n + 1)]
-        return {"schema": "mutation.submission/0.2", "run_id": run, "stage_id": stage, "generated_candidates": len(hyps) + 3, "hypotheses": hyps}
+        self.src = stand_in.sources(self.live)
+        assert run in (self.live / "BRIEF.md").read_text("utf-8")
+        return stand_in.submission(self.live, run, stage, n)
 
     def put(self, obj, name="submission.json"):
         p = self.live / "out" / name
@@ -232,7 +207,7 @@ class World:
         bad = copy.deepcopy(keep)
         bad["claims"][1]["text"] = "구매자는 월 300만원을 낸다."
         exp = Exp(self.v, self.exp)
-        first = next((r for r in exp.runs if exp.run_status(r)[0] == "valid"), "RUN-0001")  # 실패한 실행에는 원본이 없다
+        first = next((r for r in exp.runs if exp.run_status(r)[0] == "valid" and r not in exp.mechanical_invalid()), "RUN-0001")  # 실패·무효 실행은 원본이 될 수 없다
         return dump(self.tmp / "controls.json", {"schema": "mutation.control_cards/0.2", "cards": [
             {"control_kind": "duplicate", "duplicate_of": f"{first}#H1", "case_id": self.case_id, **keep},
             {"control_kind": "defective", "case_id": self.case_id, **bad}]})
@@ -243,24 +218,8 @@ class World:
 
     # ---------------------------------------------- 평가자 흉내
     def record(self, role, tweak=None):
-        t = json.loads((self.live / "template.json").read_bytes())
+        t = stand_in.record(self.live)
         cards = json.loads((self.live / "cards.json").read_bytes())["cards"]
-        if role == "cluster":
-            t["clusters"] = [{"members": [c["anon_id"]], "rationale": "혼자"} for c in cards]
-        for it in t.get("items", []):
-            for d in it.get("dimensions", []):
-                d.update(claim_examined="C3", verdict="조건부 성립")
-            if role == "assessor":
-                it["novelty"].update(value="신규 후보", basis="자료에 없다")
-                it["serious_harm"]["basis"] = "단서 없음"
-            if role == "adversarial":
-                it["basis"] = "문서 근거상 반증하지 못함"
-                it["findings"] = [{"kind": "hidden_premise", "description": "지불 의사를 전제한다"}]
-            for e in it.get("evidence_support", []):
-                e["supports"] = "yes"
-        if "partition" in t:
-            ids = [c["anon_id"] for c in cards]
-            t["partition"] = {"group_1": ids[::2], "group_2": ids[1::2]}
         if tweak:
             tweak(t, cards)
         return t
@@ -269,7 +228,10 @@ class World:
         extra = ["--slot", slot] if slot else []
         self.ok("eval", "issue", self.exp, "--role", role, *extra)
         self.put(self.record(role, tweak), "record.json")
-        self.ok("eval", "submit", self.exp, "--role", role, *extra)
+        self.ok("eval", "submit", self.exp, "--role", role, *extra, *self.who(role))
+
+    def who(self, role):
+        return [] if role == "operator_review" else ["--profile", self.profile()]
 
     def evaluate_all(self, tweaks=None):
         tw = tweaks or {}

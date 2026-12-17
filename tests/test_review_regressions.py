@@ -168,7 +168,7 @@ def test_m4_m7_report_shows_altered_eval_packet_and_candidates(w):
     c = w.live / "cards.json"
     c.write_bytes(c.read_bytes() + b" ")
     w.put(rec, "record.json")
-    w.ok("eval", "submit", w.exp, "--role", "assessor", "--slot", "A1")
+    w.ok("eval", "submit", w.exp, "--role", "assessor", "--slot", "A1", "--profile", w.profile())
     for role, slot in (("assessor", "A2"), ("adversarial", "R1"), ("cluster", "J1"), ("cluster", "J2"), ("operator_review", None)):
         w.evaluate(role, slot)
     w.adjudicate()
