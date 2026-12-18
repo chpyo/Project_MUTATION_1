@@ -76,6 +76,7 @@ class World:
              "collected_at": "2026-12-16", "collected_by": "시험", "collection_track": "capability" if key.startswith("cap") else "need",
              "collection_note": "시험용으로 작성", "collector_knew_firm": key == "need-1", "classification": "public",
              "use_restriction": "시험 전용", "contains_personal_data": False, "test_data": True,
+             "found_by": {"kind": "operator", "note": "시험"}, "origin_checked": "opened",
              "snapshot": {"extractor": "직접 작성", "extractor_version": "-", "manual_edits": "없음", "fidelity_check": "전체 대조"}}
         m.update(over)
         return {k: x for k, x in m.items() if x is not ...}
@@ -129,7 +130,9 @@ class World:
                                     {"id": "INV-3", "text": "누출 정황", "kind": "operator_judged"},
                                     {"id": "INV-4", "text": "Workbench 코드가 바뀜", "kind": "workbench_version_changed"}],
              "narrative": {"clustering_guidance": "필요, 역량, 작동 원리가 같으면 같은 관계로 본다", "disagreement_guidance": "유형을 적는다",
-                           "stopping_guidance": "계획한 실행이 끝나면 멈춘다", "known_uncontrolled": ["가상 자료다"]}}
+                           "stopping_guidance": "계획한 실행이 끝나면 멈춘다", "known_uncontrolled": ["가상 자료다"]},
+             "draft": {"author": {"kind": "operator", "note": "시험"}, "session_also_generates_or_evaluates": False,
+                       "author_saw_results_of_these_cases": False, "rationale": {}, "operator_changes": [], "reviews": []}}
         r.update(over)
         return {k: x for k, x in r.items() if x is not ...}
 

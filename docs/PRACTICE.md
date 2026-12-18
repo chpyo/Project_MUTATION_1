@@ -48,6 +48,12 @@ mwb case add --name "가상 기업" --usage development --stage V0 --test-data
 foreach ($n in "cap-1","cap-2","cap-3","need-1","need-2","need-3") { mwb source add --meta "fixtures\practice\$n.meta.json" --original "fixtures\sources\$n.txt" --snapshot "fixtures\sources\$n.txt" }
 ```
 
+필요 자료 3건은 AI가 찾아 온 것으로 되어 있다(`need-1.meta.json`의 `found_by`). AI가 찾은 후보 가운데 쓰지 않기로 한 것은 이유와 함께 남긴다. 이유는 `not_found`(없는 자료), `not_public`, `off_topic`, `duplicate`, `other` 가운데 하나다.
+
+```powershell
+mwb decide --kind candidate_rejected --target CASE-0001 --rule not_found --text "가상 보고서(출처가 열리지 않음)" --rationale "AI가 지어낸 것으로 보인다" --by "연습"
+```
+
 ```powershell
 mwb bundle freeze --case CASE-0001 --sources "SRC-0001,SRC-0002,SRC-0003,SRC-0004,SRC-0005,SRC-0006"
 ```
@@ -62,10 +68,16 @@ foreach ($f in @("method\rules\quote-match-0.3.0.json","method\rules\identifiers
 
 ## 3. 사전등록과 고정점
 
-실험 조건을 먼저 고정한다. 무엇을 정하는지 [prereg.json](../fixtures/practice/prereg.json)을 열어 본다.
+실험 조건을 먼저 고정한다. 무엇을 정하는지 [prereg.json](../fixtures/practice/prereg.json)을 열어 본다. 이 초안은 두 AI가 따로 검토한 뒤 고친 것이다([검토 기록](review/CONDITIONS_REVIEW.md)).
 
 ```powershell
 mwb exp prereg fixtures\practice\prereg.json
+```
+
+이 초안은 AI가 쓴 것으로 되어 있다. 그런 초안은 결과를 좌우하는 세 항목(무엇을 적격으로 셀지, 어떤 실행을 무효로 할지, 어떻게 집계할지)을 하나씩 승인해야 전체를 승인할 수 있다. 파일의 `draft.rationale`에 항목마다 AI가 적은 이유가 있다.
+
+```powershell
+foreach ($k in "eligibility","invalidation_rules","analysis") { mwb decide --kind prereg_item_approval --target "EXP-0001/v1#$k" --text "승인" --rationale "읽고 동의함" --by "연습" }
 ```
 
 ```powershell
@@ -100,10 +112,10 @@ Invoke-StandIn
 mwb run submit --profile fixtures\practice\profile.json
 ```
 
-남은 네 바퀴는 한 번에 돌린다.
+두 방법을 두 번씩 돌리므로 과업은 모두 10개다. 남은 아홉 바퀴는 한 번에 돌린다.
 
 ```powershell
-foreach ($i in 1..4) { mwb run issue EXP-0001; Invoke-StandIn; mwb run submit --profile fixtures\practice\profile.json }
+foreach ($i in 1..9) { mwb run issue EXP-0001; Invoke-StandIn; mwb run submit --profile fixtures\practice\profile.json }
 ```
 
 ```powershell
@@ -116,8 +128,10 @@ mwb status
 
 봉인하면 가설마다 출처를 지운 평가 카드가 만들어진다.
 
+사전등록에서 평가의 품질을 보려고 카드 2장을 심기로 했으므로 그 카드를 함께 준다.
+
 ```powershell
-mwb exp seal EXP-0001
+mwb exp seal EXP-0001 --control-cards fixtures\practice\controls.json
 ```
 
 ```powershell
@@ -202,7 +216,7 @@ mwb exp report EXP-0001
 notepad "$env:MWB_VAULT\derived\EXP-0001\report.md"
 ```
 
-첫머리에 "시험용 — 연구 기록 아님"이 있고, 반복을 한 번만 했으므로 "기준선 없음 — 해석 불가"가 나와야 한다.
+첫머리에 "시험용 — 연구 기록 아님"이 있어야 한다. 3.3절에는 같은 방법을 두 번 돌린 차이(기준선)가, 3.5절에는 한쪽에만 있는 관계의 내역이, 7.5절에는 심은 카드의 결과가 나온다.
 
 ## 8. 점검
 
@@ -214,4 +228,4 @@ mwb verify --anchor @(mwb anchor)[1]
 
 ## 더 해 보기: 손으로 쓴 제출 하나
 
-인수 시험 AT-01에는 사람이 직접 쓴 제출이 하나 필요하다. 새 연습 폴더로 0~3번을 다시 하고, 4번의 첫 바퀴에서 `Invoke-StandIn` 대신 패킷의 `BRIEF.md`와 `CONTRACT.md`만 보고 `out\submission.json`을 직접 쓴다. 거부되면 나온 이유를 보고 고친다. 재제출은 한 번까지다. 프로파일의 `agent`는 "사람"으로 적은 사본을 쓴다.
+인수 시험 AT-01에는 사람이 직접 쓴 제출이 하나 필요하다. 새 연습 폴더로 0~3번을 다시 하고, 4번의 첫 바퀴에서 `Invoke-StandIn` 대신 패킷의 `BRIEF.md`와 `CONTRACT.md`만 보고 `out\submission.json`을 직접 쓴다. 거부되면 나온 이유를 보고 고친다. 재제출은 한 번까지다. 사전등록의 무효 규칙 때문에, 직접 쓰려면 `prereg.json`의 사본에서 기준 방법(`arms`의 첫째)의 `profile.agent`를 "사람"으로 바꿔 등록하고, 제출할 때의 프로파일에도 `agent`를 "사람"으로 적는다. 화면에서 하는 연습 앱에서는 조건을 검토할 때 고르면 된다.

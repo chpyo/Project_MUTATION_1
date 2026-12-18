@@ -147,6 +147,10 @@ def c_decide(v, a):
 
 def c_prereg(v, a):
     ref = experiment.prereg(v, a.file, a.revise)
+    exp = experiment.Exp(v, ref.split("/")[0])
+    if exp.rec["draft"]["author"]["kind"] == "ai_session":
+        return [ref, "AI 세션이 쓴 초안이다. 남은 일: " + ", ".join(experiment.key_items(exp.rec)) + f" 을 하나씩 읽고 `mwb decide --kind prereg_item_approval "
+                f"--target {ref}#항목 …`으로 승인한 뒤 `mwb decide --kind prereg_approval --target {ref} …`, 그다음 `mwb anchor`."]
     return [ref, f"남은 일: `mwb decide --kind prereg_approval --target {ref} …`, 그다음 `mwb anchor`로 고정점을 남기고 선언한다."]
 
 
@@ -218,6 +222,9 @@ def next_action(v, exp):
     anchored = lambda seq: any(e["data"]["head_seq"] >= seq for e in v.of("anchor.declared"))
     if exp.state in ("PREREGISTERED", "RUNNING"):
         if not registry.decided(v, "prereg_approval", exp.ref):
+            left = [k for k in experiment.key_items(exp.rec) if not registry.decided(v, "prereg_item_approval", f"{exp.ref}#{k}")]
+            if exp.rec.get("draft", {}).get("author", {}).get("kind") == "ai_session" and left:
+                return f"decide --kind prereg_item_approval --target {exp.ref}#{left[0]} (AI가 쓴 초안: 남은 항목 {len(left)}개)"
             return f"decide --kind prereg_approval --target {exp.ref}"
         if not anchored(exp.ev["seq"]):
             return "anchor (사전등록 뒤의 고정점)"

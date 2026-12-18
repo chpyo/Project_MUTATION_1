@@ -49,12 +49,18 @@ mwb source add --meta meta.json --original 원본파일 --snapshot 본문.txt
 ```
 
 ```powershell
+mwb decide --kind candidate_rejected --target CASE-0001 --rule off_topic --text "후보의 출처" --rationale "..." --by "이름"
+```
+
+```powershell
 mwb bundle freeze --case CASE-0001 --sources SRC-0001,SRC-0002
 ```
 
 - `--usage`는 `development`(명세를 다듬는 데 쓰는 사례)나 `evaluation`(평가용)이다. 평가용 사례는 결과를 본 뒤 등록한 명세로 다시 평가할 수 없다.
 - `meta.json`의 항목은 [source_meta.schema.json](../method/contracts/source_meta.schema.json)에 있고, 채워진 예는 [cap-1.meta.json](../fixtures/practice/cap-1.meta.json)이다. `--snapshot`은 원본에서 뽑은 UTF-8 텍스트이고 인용 검사의 기준이 된다.
 - **같은 내용의 웹 본문이 있으면 PDF 대신 그것으로 스냅샷을 만든다.** PDF는 낱말이 줄 끝에서 잘리고, 추출 도구에 따라 표가 깨진다. PDF를 썼으면 추출 도구를 메타에 적는다. 사전등록의 `quote_rule`은 자료의 종류와 상관없이 `quote-match@0.3.0`으로 한다.
+- 메타의 `found_by`에는 자료를 찾은 주체(`operator`나 `ai_session`)를 적는다. **AI가 찾아 온 자료는 출처를 직접 열어 본 뒤** `origin_checked`를 `opened`로 적어야 등록된다. AI의 요약이 아니라 원문을 스냅샷으로 쓴다.
+- AI가 찾은 후보 가운데 쓰지 않기로 한 것도 남긴다. 이유(`--rule`)는 `not_found`, `not_public`, `off_topic`, `duplicate`, `other` 가운데 하나다. 대상 기업에 맞는지로 고르지 않는다.
 - 묶음에는 `public` 등급만 들어간다.
 
 ### 3. 명세
@@ -80,6 +86,12 @@ mwb exp prereg prereg.json
 ```
 
 항목은 [prereg.schema.json](../method/contracts/prereg.schema.json)에 있다. 빠진 항목은 모두 알려 주고, 기본값으로 채우지 않는다. 채워진 예는 [fixtures/practice/prereg.json](../fixtures/practice/prereg.json)이다.
+
+`draft`에는 초안을 누가 썼는지, 누가 따로 검토했는지(`reviews`) 적는다. AI가 쓴 초안은 다른 회사의 AI나 사람이 초안 작성자의 설명을 보지 않고 따로 검토하게 하는 것을 권한다([해 본 기록](review/CONDITIONS_REVIEW.md)). AI 세션이 썼으면 적격 기준(`eligibility`), 무효 규칙(`invalidation_rules`), 집계 방식(`analysis`)마다 이유가 있어야 하고, 이 항목들을 하나씩 승인한 뒤에 전체를 승인할 수 있다.
+
+```powershell
+mwb decide --kind prereg_item_approval --target "EXP-0001/v1#eligibility" --text "승인" --rationale "..." --by "이름"
+```
 
 ```powershell
 mwb decide --kind prereg_approval --target EXP-0001/v1 --text "승인" --rationale "..." --by "이름"
@@ -191,4 +203,4 @@ mwb verify --anchor <가장 최근에 남긴 해시>
 .venv\Scripts\python -m pytest -q
 ```
 
-전체에 15분쯤 걸린다. 가상 자료만 쓰고 임시 폴더에서 돈다.
+전체에 17분쯤 걸린다. 가상 자료만 쓰고 임시 폴더에서 돈다.

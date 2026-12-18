@@ -85,6 +85,32 @@
     "fidelity_check"
    ],
    "additionalProperties": false
+  },
+  "found_by": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "operator",
+      "ai_session"
+     ]
+    },
+    "note": {
+     "type": "string",
+     "pattern": "\\S"
+    }
+   },
+   "required": [
+    "kind",
+    "note"
+   ],
+   "additionalProperties": false
+  },
+  "origin_checked": {
+   "enum": [
+    "opened",
+    "not_opened"
+   ]
   }
  },
  "required": [
@@ -101,7 +127,9 @@
   "use_restriction",
   "contains_personal_data",
   "test_data",
-  "snapshot"
+  "snapshot",
+  "found_by",
+  "origin_checked"
  ],
  "additionalProperties": false
 }

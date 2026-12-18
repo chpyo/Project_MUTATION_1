@@ -4,10 +4,10 @@
  "title": "[TEST] 가상 문서 need-1",
  "origin": "지어낸 자료",
  "collected_at": "2026-12-16",
- "collected_by": "연습",
+ "collected_by": "[TEST] 가상 조사 세션",
  "collection_track": "need",
- "collection_note": "연습용으로 지어냄",
- "collector_knew_firm": true,
+ "collection_note": "주제: 제조·물류 현장의 안내 표시. 검색어는 연습용으로 지어냄",
+ "collector_knew_firm": false,
  "classification": "public",
  "use_restriction": "시험 전용",
  "contains_personal_data": false,
@@ -17,5 +17,10 @@
   "extractor_version": "-",
   "manual_edits": "없음",
   "fidelity_check": "전체 대조"
- }
+ },
+ "found_by": {
+  "kind": "ai_session",
+  "note": "[TEST] 가상 조사 세션. 회사를 모르고 주제만 받았다"
+ },
+ "origin_checked": "opened"
 }

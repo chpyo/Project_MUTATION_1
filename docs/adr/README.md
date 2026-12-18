@@ -20,5 +20,6 @@
 | [0012](ADR-0012-deferred-technologies.md) | 지금 도입하지 않는 것 | 지식 그래프, DB, 벡터 검색, 오케스트레이션, Vault Git, YAML 등과 재검토 조건 | 승인 |
 | [0013](ADR-0013-quote-match-for-pdf.md) | PDF 자료의 인용 일치 | 웹 본문 우선. 숫자 사이가 아닌 공백은 무시하는 `quote-match@0.2.0`. ADR-0005의 인용 일치 규칙 2·5번을 대체 | 승인 |
 | [0014](ADR-0014-quote-number-edges.md) | 인용과 숫자의 경계 | 숫자의 가운데에서 자른 인용을 거부하는 `quote-match@0.3.0`. 0013의 2번을 대체 | 승인 |
+| [0015](ADR-0015-research-assessor.md) | 웹에서 조사하는 평가자 | 카드만 보는 평가와 나란히, 출처를 남기며 조사하는 맹검 평가 역할을 더한다. 가설이 검색어로 밖에 나간다 | **제안** |
 
 각 ADR은 상태, 맥락, 선택지, 결정, 근거, 예상 결과 및 위험, 재검토 조건을 담는다. 기술 검증 근거는 [../verification/TECH_VERIFICATION.md](../verification/TECH_VERIFICATION.md)를 본다. 기술 검증은 개정 전의 초안을 대상으로 했다.

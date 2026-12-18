@@ -9,6 +9,10 @@ import sys
 from pathlib import Path
 
 QUOTES = {"cap": "UV 평판 출력기 6대", "need": "작업 안내물의 갱신이 공정 변경보다 평균 3주 늦다"}
+# 두 번째 주장이 인용할 자료. 앞에서부터 묶음에 있는 것을 쓴다(연습에서 운영자가 일부 후보를 거절할 수 있다)
+SECOND = [("need-1", QUOTES["need"], "안내물 갱신이 평균 3주 늦다."), ("need-2", "다국어 안내물을 외주로 제작하며", "사업장이 다국어 안내물을 외주로 만든다."),
+          ("need-3", "구역 표시가 훼손된 채 한 달 이상", "창고의 구역 표시가 훼손된 채 방치된다."), ("need-8", "원재료 원산지를 먼저 확인한다", "구매자가 표시된 정보를 확인한다."),
+          ("cap-2", "내구성 소재 12종을 취급하고", "회사는 내구성 소재를 여러 종 다룬다.")]
 
 
 def load(path):
@@ -21,8 +25,9 @@ def sources(folder):
 
 
 def claims(src):
+    key, quote, text = next(x for x in SECOND if x[0] in src)
     return [{"claim_id": "C1", "type": "observed", "text": "대상 기업은 평판 출력기 6대를 보유한다.", "evidence": [{"source_id": src["cap-1"], "quote": QUOTES["cap"]}]},
-            {"claim_id": "C2", "type": "observed", "text": "안내물 갱신이 평균 3주 늦다.", "evidence": [{"source_id": src["need-1"], "quote": QUOTES["need"]}]},
+            {"claim_id": "C2", "type": "observed", "text": text, "evidence": [{"source_id": src[key], "quote": quote}]},
             {"claim_id": "C3", "type": "inferred", "text": "출력·설치 역량은 안내물 정기 갱신에 쓸 수 있다.", "premises": ["C1", "C2"]},
             {"claim_id": "C4", "type": "assumed", "text": "구매자는 정기 관리비를 낼 의사가 있다."},
             {"claim_id": "C5", "type": "unknown", "text": "갱신 빈도는 확인하지 못했다."}]

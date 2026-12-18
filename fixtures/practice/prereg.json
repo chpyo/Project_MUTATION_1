@@ -3,7 +3,7 @@
  "parent_experiment": null,
  "kind": "exploratory",
  "validation_stage": "V0",
- "question": "[TEST] 안내만 보고 끝까지 갈 수 있는가",
+ "question": "[TEST] 같은 자료에서 두 방법이 낸 적격 관계의 수와 구성은 어떻게 다른가",
  "cases": [
   {
    "case_id": "CASE-0001",
@@ -11,7 +11,7 @@
   }
  ],
  "case_selection_rule": "시험용 하나",
- "bundle_composition_rule": "역량 3건, 필요 3건",
+ "bundle_composition_rule": "역량 3건은 운영자가 고르고, 필요 3건은 회사를 모르는 AI 세션이 찾아 운영자가 승인한다",
  "condition": "fixed_information",
  "evidence_tags_in_packet": false,
  "arms": [
@@ -32,7 +32,7 @@
     "start_mode": "명령"
    },
    "budget": {
-    "sessions_max": 4,
+    "sessions_max": 2,
     "minutes_max": 120
    }
   },
@@ -52,7 +52,7 @@
     "start_mode": "명령"
    },
    "budget": {
-    "sessions_max": 4,
+    "sessions_max": 8,
     "minutes_max": 120
    }
   }
@@ -61,11 +61,11 @@
  "quote_rule": "quote-match@0.3.0",
  "identifier_list": "identifiers@0.1.0",
  "rubric": "rubric-test@0.1.0",
- "replicates": 1,
+ "replicates": 2,
  "order_seed_rule": "prereg_sha256",
  "resubmit_max": 1,
  "stage_attempt_max": 2,
- "min_valid_runs_per_arm": 1,
+ "min_valid_runs_per_arm": 2,
  "roles": {
   "assessors": [
    {
@@ -117,8 +117,8 @@
   "operator_review": "eval-operator@0.1.0"
  },
  "min_assessors_complete": 2,
- "identifiability_probe": false,
- "control_cards": 0,
+ "identifiability_probe": true,
+ "control_cards": 2,
  "eligibility": {
   "dimensions": {
    "mechanistic_validity": [
@@ -126,6 +126,10 @@
     "조건부 성립"
    ],
    "evidence_strength": [
+    "지지",
+    "조건부 성립"
+   ],
+   "capability_fit": [
     "지지",
     "조건부 성립"
    ],
@@ -138,38 +142,80 @@
  },
  "analysis": {
   "unit": "case",
-  "replicate_aggregation": "union",
+  "replicate_aggregation": "per_replicate",
   "primary_outcome": "unique_vs_baseline",
   "diversity": "cluster_count"
  },
  "invalidation_rules": [
   {
    "id": "INV-1",
-   "text": "비교군별 유효 실행이 최소값 미만",
+   "text": "어느 한 방법이라도 유효 실행이 최소 수에 못 미침",
    "kind": "min_valid_runs"
   },
   {
    "id": "INV-2",
-   "text": "패킷 입력이 바뀜",
+   "text": "세션 중에 준 자료가 바뀌거나 지워짐",
    "kind": "packet_input_changed"
   },
   {
    "id": "INV-3",
-   "text": "누출 정황",
+   "text": "누출: 한 방법의 세션이 다른 방법이나 다른 반복의 결과를 봄. 두 갈래 단계가 서로의 결과를 봄. 평가자나 판정자가 출처를 봄. 세션이 준 자료 밖의 정보를 씀. 평가 기록을 열기 전에 판단한다",
    "kind": "operator_judged"
   },
   {
    "id": "INV-4",
-   "text": "Workbench 코드가 바뀜",
+   "text": "실험 중에 프로그램이 바뀜",
    "kind": "workbench_version_changed"
+  },
+  {
+   "id": "INV-5",
+   "text": "보고한 도구·판본·모델·추론 강도·허용 도구·네트워크·시작 방식이 사전등록과 다름",
+   "kind": "profile_mismatch"
   }
  ],
  "narrative": {
   "clustering_guidance": "필요, 역량, 작동 원리가 같으면 같은 관계로 본다",
-  "disagreement_guidance": "유형을 적는다",
+  "disagreement_guidance": "평가자 사이의 불일치는 유형을 적는다. 군집 판정자 둘의 결과는 합치지 않고 따로 싣는다",
   "stopping_guidance": "계획한 실행이 끝나면 멈춘다",
   "known_uncontrolled": [
-   "모든 결과를 연습용 대역이 지어냈다"
+   "모든 결과를 연습용 대역이 지어냈다",
+   "평가자·검토자·판정자가 모두 생성한 쪽과 같은 계열이다",
+   "운영자는 어느 카드가 어느 방법의 것인지 알 수 있다",
+   "사례가 하나다",
+   "기준 방법은 세션 1개, 구조화 방법은 4개다",
+   "기준 방법은 스스로 자료를 조사하지 못한다(05 §5.1의 B2보다 약하다)"
+  ]
+ },
+ "draft": {
+  "author": {
+   "kind": "ai_session",
+   "note": "[TEST] 연습용 초안"
+  },
+  "session_also_generates_or_evaluates": false,
+  "author_saw_results_of_these_cases": false,
+  "rationale": {
+   "eligibility": "근거가 약한 것, 회사의 역량으로 하기 어려운 것, 준 자료에서 이미 하고 있다고 확인되는 것을 세지 않는다. 평가자 둘이 모두 인정해야 적격으로 본다. 적대적 검토자의 반증 표시가 있는 가설은 적격에서 뺀다. 뺀 결과와 빼지 않은 결과를 모두 싣는다.",
+   "invalidation_rules": "결과를 본 뒤에 마음에 안 드는 실행을 빼지 못하게, 무효로 할 경우를 미리 정한다. 운영자가 판단하는 누출은 무엇을 누출로 볼지 열거해 둔다.",
+   "analysis": "같은 내용의 가설을 하나의 관계로 묶은 뒤 한쪽 방법에만 있는 관계와 둘 다에 있는 관계를 센다. 실행 하나씩 짝지어 세어, 같은 방법을 다시 돌린 차이(기준선)와 방법 사이의 차이를 같은 눈금으로 본다."
+  },
+  "operator_changes": [],
+  "reviews": [
+   {
+    "by": {
+     "kind": "ai_session",
+     "note": "Claude(초안을 쓴 세션과 다른 세션)"
+    },
+    "saw_other_reviews": false,
+    "result": "반복 1→2, 집계를 실행 쌍 단위로, 역량 적합과 profile_mismatch 추가, 분석 항목을 화면에 올릴 것 등을 지적. docs/review/CONDITIONS_REVIEW.md"
+   },
+   {
+    "by": {
+     "kind": "ai_session",
+     "note": "Codex CLI 0.170.0, gpt-6.2-sol"
+    },
+    "saw_other_reviews": false,
+    "result": "반복 1→2, 집계를 실행 쌍 단위로, 역량 적합과 profile_mismatch 추가, 반증 표시의 자동 제외를 끌 것 등을 지적. docs/review/CONDITIONS_REVIEW.md"
+   }
   ]
  }
 }

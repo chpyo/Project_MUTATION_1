@@ -34,7 +34,8 @@ def test_every_command_in_the_guide_works(tmp_path):
     assert r.returncode == 0, out[-3000:]
     d = tmp_path / "practice/vault/derived/EXP-0001"
     rep = (d / "report.md").read_text("utf-8")
-    assert "시험용 — 연구 기록 아님" in rep and "기준선 없음 — 해석 불가" in rep
+    assert "시험용 — 연구 기록 아님" in rep and "기준선 없음" not in rep and "### 3.5 한쪽에만 있는 관계의 내역" in rep
+    assert "초안을 따로 검토한 주체: AI 세션(Claude" in rep and "Codex CLI" in rep and "| duplicate |" in rep and "armG: 2개" in rep
     assert "불일치 **mechanistic_validity**: A1 조건부 성립, A2 판단 유보" in (d / "adjudication.md").read_text("utf-8")
     assert "RUN-" not in (d / "adjudication.md").read_text("utf-8")
     assert len(json.loads((d / "summary.json").read_bytes())["union"]["all"]) == 2

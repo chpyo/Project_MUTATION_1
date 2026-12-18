@@ -1,0 +1,41 @@
+{
+ "note": "[TEST] 연습용으로 지어낸 후보. 가상 조사 세션은 회사를 모르고 주제만 받았다고 가정한다.",
+ "topic": "제조·물류 현장의 안내 표시와 작업 안내물",
+ "candidates": [
+  {
+   "key": "need-1",
+   "query": "제조 현장 작업 안내물 갱신 지연",
+   "summary": "제조시설 관리자 설문. 안내물이 공정 변경을 따라가지 못한다는 응답이 많다.",
+   "opens": true,
+   "file": "fixtures/sources/need-1.txt"
+  },
+  {
+   "key": "need-8",
+   "query": "현장 표시물 수요 조사",
+   "summary": "소비자 조사. 구매자가 표시된 정보를 꼼꼼히 확인한다는 내용이다.",
+   "opens": true,
+   "file": "fixtures/practice/need-8.txt"
+  },
+  {
+   "key": "need-2",
+   "query": "외국인 근로자 사업장 다국어 안내",
+   "summary": "외국인 근로자가 많은 사업장이 다국어 안내물을 외주로 만들고 있다.",
+   "opens": true,
+   "file": "fixtures/sources/need-2.txt"
+  },
+  {
+   "key": "need-9",
+   "query": "산업 현장 안전 표지 시장 규모",
+   "summary": "2025년 산업 현장 안전 표지 시장이 3,200억원이고 해마다 12% 성장한다는 연구 보고서.",
+   "opens": false,
+   "file": null
+  },
+  {
+   "key": "need-3",
+   "query": "물류창고 구역 표시 훼손 방치",
+   "summary": "물류창고의 구역 표시가 훼손된 채 오래 방치된다는 지역 조사.",
+   "opens": true,
+   "file": "fixtures/sources/need-3.txt"
+  }
+ ]
+}

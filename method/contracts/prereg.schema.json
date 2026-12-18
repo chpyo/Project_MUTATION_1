@@ -584,6 +584,116 @@
     "null_result_meaning"
    ],
    "additionalProperties": false
+  },
+  "draft": {
+   "type": "object",
+   "properties": {
+    "author": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "operator",
+        "ai_session"
+       ]
+      },
+      "note": {
+       "type": "string",
+       "pattern": "\\S"
+      }
+     },
+     "required": [
+      "kind",
+      "note"
+     ],
+     "additionalProperties": false
+    },
+    "session_also_generates_or_evaluates": {
+     "type": "boolean"
+    },
+    "author_saw_results_of_these_cases": {
+     "type": "boolean"
+    },
+    "rationale": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "pattern": "\\S"
+     }
+    },
+    "operator_changes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "item": {
+        "type": "string",
+        "pattern": "\\S"
+       },
+       "note": {
+        "type": "string",
+        "pattern": "\\S"
+       }
+      },
+      "required": [
+       "item",
+       "note"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "reviews": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "by": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "enum": [
+           "operator",
+           "ai_session",
+           "external"
+          ]
+         },
+         "note": {
+          "type": "string",
+          "pattern": "\\S"
+         }
+        },
+        "required": [
+         "kind",
+         "note"
+        ],
+        "additionalProperties": false
+       },
+       "saw_other_reviews": {
+        "type": "boolean"
+       },
+       "result": {
+        "type": "string",
+        "pattern": "\\S"
+       }
+      },
+      "required": [
+       "by",
+       "saw_other_reviews",
+       "result"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "author",
+    "session_also_generates_or_evaluates",
+    "author_saw_results_of_these_cases",
+    "rationale",
+    "operator_changes",
+    "reviews"
+   ],
+   "additionalProperties": false
   }
  },
  "required": [
@@ -615,7 +725,8 @@
   "eligibility",
   "analysis",
   "invalidation_rules",
-  "narrative"
+  "narrative",
+  "draft"
  ],
  "additionalProperties": false,
  "allOf": [

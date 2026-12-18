@@ -38,15 +38,18 @@ class Job:
 
 
 class App:
-    def __init__(self, home, feedback):
-        self.home, self.feedback = Path(home), Path(feedback)
+    def __init__(self, home, feedback, reload=False):
+        self.home, self.feedback, self.reload = Path(home), Path(feedback), reload
         self.job, self.lock, self.sig, self.steps = None, threading.RLock(), None, None
 
     # ------------------------------------------------ 고친 코드를 다시 읽기
     def logic(self):
         files = [HERE / "steps.py", *sorted((ROOT / "src/mwb").glob("*.py")), ROOT / "fixtures/practice/stand_in.py"]
         sig = [p.stat().st_mtime_ns for p in files]
-        if sig != self.sig and not (self.job and self.job.running):
+        if self.steps is None:
+            self.steps, self.sig = importlib.import_module("steps"), sig
+        elif self.reload and sig != self.sig and not (self.job and self.job.running):
+            # 고친 코드를 다시 읽는다. 모듈을 통째로 갈아 끼우므로 앱을 따로 켰을 때만 한다(시험 프로세스에서는 다른 시험이 같은 모듈을 쓴다)
             for m in [m for m in sys.modules if m in ("steps", "stand_in") or m.split(".")[0] == "mwb"]:
                 del sys.modules[m]
             self.steps, self.sig = importlib.import_module("steps"), sig
@@ -186,8 +189,8 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
-def serve(port, home, feedback):
-    app = App(home, feedback)
+def serve(port, home, feedback, reload=False):
+    app = App(home, feedback, reload)
     app.home.mkdir(parents=True, exist_ok=True)
     httpd = Server(("127.0.0.1", port), None)
     httpd.RequestHandlerClass = handler(app, httpd.server_address[1])
@@ -203,7 +206,7 @@ def main():
     a = p.parse_args()
     url = f"http://127.0.0.1:{a.port}/"
     try:
-        httpd, _ = serve(a.port, a.home, a.feedback)
+        httpd, _ = serve(a.port, a.home, a.feedback, reload=True)
     except OSError:
         print(f"이미 열려 있거나 포트를 쓸 수 없습니다: {url}")
         if a.open:

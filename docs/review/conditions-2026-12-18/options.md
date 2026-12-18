@@ -1,0 +1,21 @@
+# 프로그램이 받는 값
+
+- `replicates`: 1 이상의 정수. 방법마다 사례마다 이 횟수만큼 실행한다.
+- `resubmit_max`: 형식 검사에서 거부됐을 때 같은 과업에서 다시 낼 수 있는 횟수.
+- `stage_attempt_max`: 세션이 실패했을 때 같은 단계를 새로 받을 수 있는 횟수.
+- `min_valid_runs_per_arm`: 방법마다 필요한 유효 실행의 최소 수. 못 미치면 봉인되지 않는다.
+- `min_assessors_complete`: 기록을 내야 하는 평가자의 최소 수.
+- `eligibility.dimensions`: {차원 또는 "차원/하위 항목" 또는 "novelty": [허용하는 판정 값들]}. 여기 적은 차원이 모두 허용 값이어야 그 평가자가 적격으로 본 것이다. 적지 않은 차원은 적격 판정에 쓰이지 않는다.
+- `eligibility.assessor_agreement`: `all`(평가자 모두) 또는 `any`(한 명 이상). 보고서에는 둘 다 실리고 이 값이 주 결과다.
+- `eligibility.adversarial_use`: `exclude_if_refuted_flag`(적대적 검토자가 반증 표시를 한 가설은 적격에서 뺀다) 또는 `none`.
+- 평가자가 "중대한 해악"을 표시한 가설은 언제나 적격에서 빠진다. 끌 수 없다.
+- `analysis.unit`: `case` 또는 `run`. 표시용이다.
+- `analysis.replicate_aggregation`: `union`(반복을 합쳐 관계를 센다) 또는 `per_replicate`(실행 쌍마다 센다).
+- `analysis.primary_outcome`: `eligible_relations`, `unique_vs_baseline`, `verdict_distribution`, `operations` 가운데 하나. 보고서가 무엇을 주 결과로 표시하는지의 이름이다.
+- `analysis.diversity`: `undefined`, `cluster_count`, `tag_distribution:path`.
+- 같은 방법을 두 번 이상 반복해야 "같은 방법을 다시 했을 때의 차이"(기준선)를 계산할 수 있다. 반복이 1이면 보고서는 방법 사이의 차이에 "기준선 없음 — 해석 불가"를 붙인다.
+- `invalidation_rules[].kind`: `min_valid_runs`, `packet_input_changed`(세션 중에 준 자료가 바뀜), `workbench_version_changed`(실험 중에 프로그램이 바뀜), `model_mismatch`(보고한 모델이 사전등록과 다름), `profile_mismatch`(도구·판본·모델·추론 강도·허용 도구·네트워크·시작 방식 가운데 하나라도 다름), `operator_judged`(운영자가 판단. 포함한 결과와 뺀 결과를 둘 다 싣는다). 앞의 다섯은 프로그램이 기계적으로 적용한다.
+- `identifiability_probe`: 켜면 평가자가 평가를 마친 뒤 카드를 두 묶음으로 나눠, 출처를 알아볼 수 있었는지 잰다.
+- `control_cards`: 심어 두는 보정용 카드의 수(중복 카드, 결함 카드). 평가자와 판정자가 알아채는지 본다.
+- `kind`: `exploratory`(결과 판정을 싣지 않는다) 또는 `confirmatory`(판정 규칙을 미리 정한다).
+- 사례(회사)는 여러 개를 둘 수 있다. 이 초안은 1개다.

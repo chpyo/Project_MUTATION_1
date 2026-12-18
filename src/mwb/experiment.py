@@ -229,11 +229,20 @@ def rubric_keys(rubric):
     return [f"{d['id']}/{s}" if s else d["id"] for d in rubric["dimensions"] for s in (d["sub_items"] or [None])]
 
 
+def key_items(rec):
+    """결과를 좌우하는 사전등록 항목. AI가 쓴 초안이면 항목마다 이유가 있어야 하고 운영자가 하나씩 승인한다(D-20)."""
+    return ["eligibility", "invalidation_rules", "analysis", *(["confirmatory"] if "confirmatory" in rec else [])]
+
+
 def _semantics(v, rec, specs):
     errs = []
 
     def add(*a):
         errs.append(err(*a))
+    if rec["draft"]["author"]["kind"] == "ai_session":
+        for k in key_items(rec):
+            if k not in rec["draft"]["rationale"]:
+                add("draft_rationale", f"/draft/rationale/{k}", f"AI 세션이 쓴 초안에는 {k}을(를) 그렇게 정한 이유가 있어야 한다")
     labels = [a["label"] for a in rec["arms"]]
     if len(set(map(fold, labels))) != len(labels):
         add("arm_label", "/arms", "비교군 라벨 중복")

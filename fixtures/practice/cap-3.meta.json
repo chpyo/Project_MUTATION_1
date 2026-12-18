@@ -17,5 +17,10 @@
   "extractor_version": "-",
   "manual_edits": "없음",
   "fidelity_check": "전체 대조"
- }
+ },
+ "found_by": {
+  "kind": "operator",
+  "note": "연습"
+ },
+ "origin_checked": "opened"
 }

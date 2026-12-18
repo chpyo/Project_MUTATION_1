@@ -12,7 +12,8 @@ from fractions import Fraction
 from statistics import median
 
 from .evaluation import PREREG_KEY, record_of
-from .experiment import Exp, rubric_keys, submission_of
+from .experiment import Exp, key_items, rubric_keys, submission_of
+from .registry import REJECT_REASONS, decided
 from .util import Rejection, code_sha, pretty, sha256
 
 NOT_INDEPENDENT = "가설은 독립 표본이 아니다. 같은 실행·같은 기업에서 나온 가설은 서로 관련되어 있다."
@@ -43,6 +44,7 @@ class Analysis:
         self.failed = sealed["failed_runs"]
         self.every = self.real
         self.real = [a for a in self.every if self.map[a]["run_id"] in self.valid]  # 모든 절이 같은 실행 집합을 쓴다
+        self.use_adversarial = self.rec["eligibility"]["adversarial_use"] == "exclude_if_refuted_flag"
         marked = {(r, w["local_id"]) for r in self.valid for w in
                   exp.stage_info(r, exp.stages(exp.runs[r]["arm"])[-1]["stage_id"])["accepted"]["data"]["warnings"] if w["code"] == "identifier_in_body"}
         self.flagged = {a for a in self.real if (self.map[a]["run_id"], self.map[a]["local_id"]) in marked}
@@ -63,8 +65,7 @@ class Analysis:
         if operator:
             return self.adjudication[anon]["operator_eligible"]
         e = self.rec["eligibility"]
-        if e["adversarial_use"] == "exclude_if_refuted_flag" and \
-                any(i[anon]["refuted_flag"] for i in self.adversarial.values()):
+        if self.use_adversarial and any(i[anon]["refuted_flag"] for i in self.adversarial.values()):
             return False
         votes = [all(self.verdicts(s, anon)[k] in ok for k, ok in e["dimensions"].items()) for s in self.assessors]
         return (all if agreement == "all" else any)(votes)
@@ -87,6 +88,28 @@ class Analysis:
                 y = self.relations(judge, self.runs_of(b, skip=skip), agreement, operator, drop)
                 rows.append({"judge": judge, "a": a, "b": b, "n_a": len(x), "n_b": len(y), "common": len(x & y),
                              "only_a": len(x - y), "only_b": len(y - x)})
+        return rows
+
+    def flipped(self, agreement):
+        """적대적 검토의 반증 표시를 사전등록과 반대로 다뤘을 때의 집계. 어느 쪽을 골랐든 둘 다 싣는다."""
+        self.use_adversarial = not self.use_adversarial
+        try:
+            return self.union_table(agreement)
+        finally:
+            self.use_adversarial = not self.use_adversarial
+
+    def unique_split(self, agreement):
+        """한쪽에만 있는 적격 관계를 나눈다: 상대가 그 관계의 가설을 아예 내지 않은 것과, 냈지만 적격이 되지 못한 것."""
+        rows = []
+        for judge in sorted(self.judges):
+            def made(runs):
+                cards = {a for a in self.real if self.map[a]["run_id"] in runs}
+                return {i for i, c in enumerate(self.judges[judge]) if cards & set(c["members"])}
+            for a, b in itertools.combinations(self.exp.arms, 2):
+                ra, rb = self.runs_of(a), self.runs_of(b)
+                x, y = self.relations(judge, ra, agreement), self.relations(judge, rb, agreement)
+                rows.append({"judge": judge, "a": a, "b": b, "a_absent": len(x - y - made(rb)), "a_ineligible": len((x - y) & made(rb)),
+                             "b_absent": len(y - x - made(ra)), "b_ineligible": len((y - x) & made(ra))})
         return rows
 
     def pair_table(self, agreement, skip=()):
@@ -213,6 +236,15 @@ def build(v, eid):
                    ", ".join(sorted(set(an.assessors) - set(an.harmed(a)))) or "없음"] for a in harmed])
         if harmed else "없음.\n")
 
+    add("### 3.5 한쪽에만 있는 관계의 내역\n")
+    add("한쪽에만 있는 적격 관계에는 두 가지가 섞여 있다. 상대 방법이 그 관계의 가설을 아예 내지 않은 것과, 냈지만 평가에서 적격이 되지 못한 것이다. "
+        "뒤의 것은 발견의 차이가 아니라 평가의 차이다.\n")
+    add(md_table(["판정자", "A", "B", "A 고유: B가 내지 않음", "A 고유: B도 냈으나 부적격", "B 고유: A가 내지 않음", "B 고유: A도 냈으나 부적격"],
+                 [list(r.values()) for r in an.unique_split(agree)]))
+    add(f"### 3.6 적대적 검토의 반증 표시를 {'반영하지 않았을 때' if an.use_adversarial else '반영해 뺐을 때'}\n")
+    add(f"사전등록은 반증 표시가 있는 가설을 {'적격에서 뺀다' if an.use_adversarial else '빼지 않는다'}(3.1). 아래는 그 반대로 다뤘을 때다. "
+        "적대적 검토자 한 사람의 표시가 결과를 얼마나 움직이는지 본다.\n")
+    add(md_table(heads, [row(r) for r in an.flipped(agree)]))
     add("## 4. 운영자 판단을 반영한 결과 (민감도)\n")
     add("운영자는 맹검이 아니다. 아래는 3절의 결과를 대신하지 않는다.\n")
     variants = [("규칙(3.1과 같음)", False, ())]
@@ -510,6 +542,47 @@ def eval_process(an):
     return md_table(["역할", "주체", "발급", "버린 세션(사유)", "거부된 기록", "결과", "보고한 모델"], rows)
 
 
+WHO = {"operator": "운영자", "ai_session": "AI 세션", "external": "외부 사람", None: "기록 없음"}
+
+
+def chosen(an, metas):
+    """누가 자료를 찾았고 어떤 후보를 왜 거절했는가(D-15)."""
+    v, exp = an.v, an.exp
+    by = Counter(m.get("found_by", {}).get("kind") for m in metas)
+    ai_need = sum(1 for m in metas if m["collection_track"] == "need" and m.get("found_by", {}).get("kind") == "ai_session")
+    need = sum(1 for m in metas if m["collection_track"] == "need")
+    out = ["자료를 찾은 주체: " + ", ".join(f"{WHO[k]} {by[k]}건" for k in ("operator", "ai_session", None) if by[k])
+           + (f"(필요 자료 {need}건 가운데 {ai_need}건)" if by["ai_session"] else "") + ". "
+           + f"운영자가 출처를 열어 보지 않은 자료 {sum(m.get('origin_checked') == 'not_opened' for m in metas)}건."]
+    no = [e for e in v.of("decision.recorded") if e["data"]["kind"] == "candidate_rejected" and e["data"]["target"] in exp.ev["data"]["cases"]]
+    early = Counter(e["data"]["rule"] for e in no if e["seq"] < exp.ev["seq"])
+    if no:
+        out.append(f"사전등록 전에 거절한 후보 {sum(early.values())}건(" + ", ".join(f"{name} {early[k]}" for k, name in REJECT_REASONS.items() if early[k])
+                   + f"). 사전등록 뒤에 거절한 후보 {len(no) - sum(early.values())}건."
+                   + (" **‘그 밖’의 이유로 거절한 후보가 있다. 대상 기업에 맞는지로 골랐다면 답이 자료에 섞인다.**" if early["other"] else ""))
+    return out
+
+
+def drafted(an):
+    """사전등록의 초안을 누가 썼고 운영자가 무엇을 바꾸고 승인했는가(D-20)."""
+    v, exp, d = an.v, an.exp, an.rec.get("draft")
+    if not d:
+        return ["사전등록 초안을 쓴 주체: 기록 없음(이 기록을 남기기 전의 실험)."]
+    ok = [k for k in key_items(an.rec) if decided(v, "prereg_item_approval", f"{exp.ref}#{k}")]
+    out = [f"사전등록 초안을 쓴 주체: {WHO[d['author']['kind']]}({d['author']['note']}). 운영자가 바꾼 항목: "
+           + (", ".join(f"{c['item']}({c['note']})" for c in d["operator_changes"]) or "없음") + ". 하나씩 승인한 항목: " + (", ".join(ok) or "없음") + "."]
+    rv = d.get("reviews", [])
+    out.append("초안을 따로 검토한 주체: " + ("; ".join(
+        f"{WHO[r['by']['kind']]}({r['by']['note']}{', 다른 검토를 본 뒤에 검토함' if r['saw_other_reviews'] else ''}) — {r['result']}" for r in rv) or "없음") + ".")
+    if d["author"]["kind"] == "ai_session" and not rv:
+        out.append("**AI 세션이 쓴 초안을 다른 주체가 검토하지 않았다.**")
+    if d["session_also_generates_or_evaluates"]:
+        out.append("**초안을 쓴 세션이 이 실험의 가설 생성이나 평가에도 쓰였다.** 조건을 정한 쪽과 결과를 낸 쪽이 나뉘지 않았다.")
+    if d["author_saw_results_of_these_cases"]:
+        out.append("**초안을 쓴 주체가 이 사례들의 앞선 결과를 본 뒤에 조건을 정했다.**")
+    return out
+
+
 def limitations(an):
     """07 §8.4의 고정 한계 문구를 이 실험의 값으로 채운다."""
     v, exp, rec = an.v, an.exp, an.rec
@@ -534,6 +607,7 @@ def limitations(an):
     count = lambda *k: Counter(exp.runs[e["subject"]]["arm"] for e in v.of(*k) if e["subject"] in exp.runs)
     per = lambda c: ", ".join(f"{a} {c[a]}" for a in exp.arms)
     L = []
+    L += drafted(an)
     if rec["kind"] == "exploratory":
         L.append(f"**이 규모(기업 {len(rec['cases'])}개, 운영자 1인, 평가자 계열 {len(fam)}개)에서 정당하게 말할 수 있는 것은 실행 가능성, 비용, 오류 유형, "
                  "반복 간 변동의 크기다. 추가성의 유무는 이 규모에서 어느 방향으로도 결론지을 수 없다.**")
@@ -542,6 +616,7 @@ def limitations(an):
             L.append(f"기준군 {a['label']}이 05 §5.1의 B2와 다른 점: {a['differs_from_b2']}. 지시문 작성자: {a['instruction_author']}. "
                      "정의보다 약한 기준군이면 이 결과는 강한 범용 AI 대비 추가성의 증거가 아니다.")
     L.append(f"자료 묶음의 구성 규칙: {rec['bundle_composition_rule']}. 필요 자료 {need}건 가운데 {knew}건은 수집자가 대상 기업을 알고 모았다.")
+    L += chosen(an, metas)
     if rec["condition"] == "fixed_information":
         L.append("Fixed Information 조건이다. 양방향 발견은 방법의 일부로 시험되지 않았고 관측 전략의 기여는 포함되지 않는다.")
     L += ["공통 가설 양식과 평가 차원이 MUTATION에서 왔다. 편향은 양방향이며 순효과의 방향은 모른다. 표현 체계의 기여는 분리되지 않는다.",
@@ -606,7 +681,8 @@ def generate(v, eid):
            "summary.json": pretty({"experiment": an.exp.ref, "test_data": an.exp.ev["data"]["test_data"],
                                    "union": {g: an.union_table(g) for g in ("all", "any")},
                                    "union_operator": an.union_table(an.rec["eligibility"]["assessor_agreement"], True),
-                                   "pairs": an.pair_summary(pairs), "has_baseline": an.has_baseline()}),
+                                   "pairs": an.pair_summary(pairs), "has_baseline": an.has_baseline(), "unique_split": an.unique_split(an.rec["eligibility"]["assessor_agreement"]),
+                                   "union_adversarial_flipped": an.flipped(an.rec["eligibility"]["assessor_agreement"])}),
            **cards_md(an)}
     folder = v.root / "derived" / eid
     folder.mkdir(parents=True, exist_ok=True)

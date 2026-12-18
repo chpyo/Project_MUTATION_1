@@ -7,12 +7,14 @@ from .util import Rejection, UsageError, decode_text, fold, pretty, read_json, s
 
 SPEC_KINDS = ("operator", "refutation", "instruction", "procedure", "form", "rubric", "vocabulary", "quote_rule",
               "identifier_list")
-DECISION_KINDS = ("spec_approval", "spec_review", "prereg_approval", "unblind_approval", "external_transfer",
+DECISION_KINDS = ("spec_approval", "spec_review", "candidate_rejected", "prereg_item_approval", "prereg_approval", "unblind_approval", "external_transfer",
                   "result_judgment", "invalid_run", "deviation", "correction", "source_deletion", "vault_restored", "continuation")
 RESULTS = ("Supported", "Contradicted", "Inconclusive", "Invalid Test")
 # 명세가 누구의 패킷에 들어가는가. 그 사람에게 보이면 안 되는 식별자를 등록할 때 검사한다
 AUDIENCES = {"form": ("baseline", "method"), "rubric": ("evaluator",), "operator": ("method",), "refutation": ("method",),
              "vocabulary": ("method",)}
+# 자료 후보를 거절한 이유. 대상 기업에 맞는지로 고르면 답이 자료에 섞이므로 그 밖의 이유는 따로 센다(D-15)
+REJECT_REASONS = {"not_found": "없는 자료", "not_public": "비공개", "off_topic": "주제 밖", "duplicate": "중복", "other": "그 밖"}
 CONTINUATION = ("CONTINUE", "PIVOT", "SIMPLIFY", "PAUSE", "TERMINATE")
 
 
@@ -45,6 +47,9 @@ def source_add(v, meta_path, original, snapshot):
     c = case(v, meta["case_id"])
     if c["test_data"] != meta["test_data"]:
         raise Rejection("test_data_mismatch", "사례와 자료의 가상 자료 표시가 다르다")
+    if meta["found_by"]["kind"] == "ai_session" and meta["origin_checked"] != "opened":
+        raise Rejection("origin_unchecked", "AI 세션이 찾은 자료는 운영자가 출처를 직접 열어 확인한 뒤(origin_checked: opened) 등록한다. "
+                                            "AI는 없는 자료를 지어낼 수 있다")
     original = Path(original)
     text = unicodedata.normalize("NFC", decode_text(Path(snapshot).read_bytes())).encode("utf-8")
     if not text.strip():
@@ -55,7 +60,8 @@ def source_add(v, meta_path, original, snapshot):
                                               "sha256": sha256(orig)})
     rec["snapshot"] = dict(meta["snapshot"], sha256=sha256(text))
     v.commit("source.added", sid, {"case_id": meta["case_id"], "classification": meta["classification"],
-                                   "track": meta["collection_track"], "test_data": meta["test_data"]},
+                                   "track": meta["collection_track"], "test_data": meta["test_data"],
+                                   "found_by": meta["found_by"]["kind"]},
              {f"evidence/{sid}/original.bin": orig, f"evidence/{sid}/snapshot.txt": text,
               f"evidence/{sid}/meta.json": pretty(rec)}, actor="operator")
     return sid
@@ -218,10 +224,24 @@ def decide(v, kind, target, text, rationale, by, rule=None, reviewer=None, same_
             if reviewer not in ("human", "ai_session") or same_session not in ("yes", "no"):
                 raise UsageError("검토 기록에는 --reviewer human|ai_session 과 --same-session yes|no 가 필요하다")
             extra = {"reviewer": reviewer, "same_session_as_author": same_session}
-    elif kind == "prereg_approval":
-        exp = Exp(v, target.split("/")[0])
-        if target != exp.ref:
+    elif kind == "candidate_rejected":
+        is_ref = True
+        case(v, target)
+        if rule not in REJECT_REASONS:
+            raise Rejection("rule", "거절한 이유를 --rule로 적는다: " + ", ".join(REJECT_REASONS))
+    elif kind in ("prereg_item_approval", "prereg_approval"):
+        from .experiment import key_items
+        ref, _, item = target.partition("#")
+        exp = Exp(v, ref.split("/")[0])
+        if ref != exp.ref:
             raise Rejection("target", f"현재 판본은 {exp.ref}이다")
+        items = key_items(exp.rec)
+        if kind == "prereg_item_approval" and item not in items:
+            raise Rejection("target", f"대상은 {exp.ref}#항목 이고 항목은 {', '.join(items)} 가운데 하나다")
+        left = [k for k in items if not decided(v, "prereg_item_approval", f"{exp.ref}#{k}")]
+        if kind == "prereg_approval" and (item or (exp.rec.get("draft", {}).get("author", {}).get("kind") == "ai_session" and left)):
+            raise Rejection("item_approval_missing", "AI 세션이 쓴 초안은 결과를 좌우하는 항목을 하나씩 승인한 뒤에 전체를 승인한다. 남은 항목: "
+                            + ", ".join(left) + f". `mwb decide --kind prereg_item_approval --target {exp.ref}#항목 …`")
     elif kind == "unblind_approval":
         is_ref = True
         if Exp(v, target).state != "ADJUDICATED":

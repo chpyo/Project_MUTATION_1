@@ -35,7 +35,7 @@ p{margin:0 0 12px}
 .linkish{border:0;background:none;padding:4px;text-decoration:underline;cursor:pointer;color:var(--soft);font-size:14px}
 .look{border-left:4px solid var(--green);padding:2px 0 2px 14px;margin:16px 0}
 .bad{background:var(--stamp-bg);border-left:4px solid var(--stamp);padding:12px 16px;margin:16px 0}
-.bad b{color:var(--stamp)}
+.bad b,.no{color:var(--stamp)}.ok{color:var(--green);font-size:14px;font-weight:400;margin-left:8px}
 .bad ul{margin:6px 0 0;padding-left:20px}
 pre{background:var(--code);padding:12px 14px;margin:0;overflow:auto;font:13px/1.6 Consolas,"Malgun Gothic",monospace;white-space:pre-wrap;max-height:430px}
 .tabs{display:flex;flex-wrap:wrap;gap:4px 14px;border-bottom:1px solid var(--rule);margin-top:20px}
@@ -59,6 +59,8 @@ label{display:block;font-size:14.5px;margin:12px 0 3px}
 textarea,input[type=text],input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--rule);border-radius:4px;background:var(--paper)}
 textarea{resize:vertical;min-height:64px}
 label.pick{display:inline-flex;gap:6px;align-items:center;margin:8px 16px 4px 0}label.pick input{width:auto}
+.rev{border-left:3px solid var(--rule);padding-left:10px;font-size:14px;color:var(--soft)}.rev b{color:var(--ink);margin-right:4px}
+.why{display:none}.card:has(input[value="0"]:checked) .why{display:block}
 .source{background:var(--code);padding:10px 14px;margin:8px 0;font-size:15px}.source b{display:block;font-size:13.5px;color:var(--soft)}
 aside{padding:26px 20px;background:var(--desk)}
 .pen{position:sticky;top:20px}
@@ -114,20 +116,34 @@ welcome:()=>`<h2>가상 자료로 실험 하나를 끝까지 해 봅니다</h2>
 <p>하다가 막히거나 이상한 곳이 있으면 의견 칸에 바로 적어 주세요. 언제든 닫아도 되고, 다시 열면 멈춘 곳부터 이어집니다.</p>
 <div class="row">${go("new","연습 시작")}</div>`,
 init:()=>`<h2>기록 폴더 만들기</h2><p>폴더를 만들다가 멈췄습니다. 다시 시도합니다.</p><div class="row">${go("init","폴더 만들기")}</div>`,
-sources:()=>`<h2>회사와 자료를 등록합니다</h2>
+sources:()=>`<h2>회사와 회사 자료를 등록합니다</h2>
 <p>이제부터 하는 일은 모두 장부에 한 줄씩 쌓이고, 나중에 고치면 표가 납니다.</p>
-<p>가상 회사 하나와 짧은 자료 6건을 넣고 묶음으로 고정합니다. 회사의 역량에 관한 자료가 3건, 사회의 필요에 관한 자료가 3건입니다. 고정한 뒤에는 두 방법 모두 똑같은 자료만 받습니다.</p>
-<div class="row">${go("sources","자료 등록하고 고정하기")}</div>`,
+<p>가상 회사 하나와, 그 회사의 역량에 관한 자료 3건을 넣습니다. 회사 자료는 운영자가 직접 고릅니다.</p>
+<div class="row">${go("sources","회사 자료 등록")}</div>`,
+candidates:d=>`<h2>AI가 찾아 온 자료 후보를 검토합니다</h2>
+<p>사회의 필요에 관한 자료는 AI가 찾고 운영자가 승인합니다. 이 AI는 어느 회사를 위한 조사인지 모르고 <b>${esc(d.topic)}</b>라는 주제만 받았습니다.</p>
+${look("<b>출처가 실제로 있는지, 공개 자료인지, 주제에 맞는지</b>만 보고 정합니다. 이 회사에 잘 맞는지로 고르면 답을 자료에 미리 넣는 셈이 됩니다. AI의 요약이 아니라 열어 본 원문을 읽어 주세요.")}
+<form id="cand">${d.candidates.map((c,i)=>`<div class="card"><h4>후보 ${i+1}</h4><dl><dt>AI가 쓴 검색어</dt><dd>${esc(c.query)}</dd><dt>AI의 요약</dt><dd>${esc(c.summary)}</dd>
+<dt>출처를 직접 열어 본 결과</dt><dd>${c.opens?`<div class="source">${esc(c.text)}</div>`:`<span class="no">열리지 않습니다. 주소에 그런 문서가 없습니다.</span>`}</dd></dl>
+<label class="pick"><input type="radio" name="c${i}" value="1" required ${picks[c.key]?.take===true?"checked":""}>등록</label><label class="pick"><input type="radio" name="c${i}" value="0" ${picks[c.key]?.take===false?"checked":""}>거절</label>
+<div class="why"><label for="r${i}">거절하는 이유</label><select id="r${i}" name="r${i}">${d.reasons.map(r=>`<option value="${r[0]}" ${picks[c.key]?.reason===r[0]?"selected":""}>${esc(r[1])}</option>`).join("")}</select></div></div>`).join("")}
+<div class="row"><button class="btn go">이대로 등록하고 자료 묶음 고정</button></div></form>
+<p class="hint">고정한 뒤에는 두 방법 모두 똑같은 자료만 받습니다. 거절한 후보와 이유도 장부에 남고 보고서에 건수가 실립니다.</p>`,
 specs:()=>`<h2>방법과 규칙을 등록하고 승인합니다</h2>
 <p>두 방법의 지시문, 평가 기준, 인용 검사 규칙 등 19개입니다. 실험 도중에 슬쩍 바꿀 수 없도록 판본을 등록하고, 하나씩 검토와 승인을 기록합니다.</p>
 <p class="hint">실제 실험에서는 승인을 하나씩 직접 합니다. 여기서는 한 번에 처리하고 1~2분 걸립니다.</p>
 <div class="row">${go("specs","19개 등록하고 승인하기")}</div>`,
 prereg:d=>`<h2>AI가 제안한 실험 조건을 검토합니다</h2>
-<p>결과를 보기 전에 조건을 정해 두는 단계입니다. 아래는 AI가 이유와 함께 제안한 초안입니다. 읽어 보고 바꿀 것은 바꾼 뒤 확정합니다. 확정한 다음 화면에서 승인합니다.</p>
-<form id="prop">${d.proposal.map((p,i)=>`<div class="card"><h4>${esc(p.ask)}</h4>${p.choices?p.choices.map((c,j)=>`<label class="pick"><input type="radio" name="p${i}" value="${j}" ${j?"":"checked"}>${esc(c[1])}</label>`).join(""):`<p>${esc(p.value)}</p>`}<p class="hint">${esc(p.why)}</p></div>`).join("")}
+<p>결과를 보기 전에 조건을 정해 두는 단계입니다. 아래는 AI가 이유와 함께 제안한 초안입니다. ${esc(d.reviewed)} 읽어 보고 바꿀 것은 바꾼 뒤 확정합니다. 바꾼 항목은 "운영자가 바꿈"으로 기록됩니다. 확정한 다음 화면에서 하나씩 승인합니다.</p>
+<form id="prop">${d.proposal.map((p,i)=>`<div class="card"><h4>${esc(p.ask)}</h4>${p.choices?p.choices.map((c,j)=>`<label class="pick"><input type="radio" name="p${i}" value="${j}" ${j?"":"checked"}>${esc(c[1])}</label>`).join(""):`<p>${esc(p.value)}</p>`}<p class="hint">${esc(p.why)}</p><p class="rev"><b>두 AI의 검토</b> ${esc(p.review)}</p></div>`).join("")}
 <div class="row"><button class="btn go">이 조건으로 확정</button></div></form>
 <details><summary>AI가 쓴 초안 파일 그대로 보기</summary>${files(d)}</details>`,
-approve:()=>`<h2>사전등록을 승인합니다</h2><p>승인 기록이 없으면 다음 단계로 갈 수 없습니다. 승인한 뒤에도 첫 과업을 내보내기 전이라면 새 판본으로 고칠 수 있습니다.</p><div class="row">${go("approve","승인")}</div>`,
+items:d=>{const n=d.items.find(x=>!x.done);return `<h2>결과를 좌우하는 조건을 하나씩 승인합니다</h2>
+<p>AI가 쓴 초안은 한꺼번에 승인할 수 없습니다. 아래 ${d.items.length}가지는 결과를 직접 좌우하므로 하나씩 읽고 승인합니다.</p>
+${d.items.map(x=>`<div class="card"><h4>${esc(x.ask)} ${x.done?'<span class="ok">승인함</span>':""}</h4><ul class="diff">${x.what.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
+<p class="hint">AI가 적은 이유: ${esc(x.why)}</p>${x===n?`<div class="row"><button class="btn go" data-item="${x.item}">이 항목 승인</button></div>`:""}</div>`).join("")}
+<p class="hint">동의하지 않는 항목이 있으면 의견으로 남겨 주세요. 실제 실험에서는 초안을 고쳐 새 판본으로 다시 등록합니다.</p>`},
+approve:()=>`<h2>사전등록 전체를 승인합니다</h2><p>항목을 모두 승인했습니다. 전체 승인 기록이 없으면 다음 단계로 갈 수 없습니다. 승인한 뒤에도 첫 과업을 내보내기 전이라면 새 판본으로 고칠 수 있습니다.</p><div class="row">${go("approve","전체 승인")}</div>`,
 anchor:d=>`<h2>고정점을 남깁니다</h2>
 <p>아래 글자는 지금까지의 장부 전체를 대표합니다. 한 줄이라도 바뀌면 이 값도 달라집니다. 실제 실험에서는 종이나 휴대전화 사진처럼 <b>이 PC 밖에</b> 남겨, 나중에 장부가 바뀌지 않았음을 확인합니다.</p>
 <pre>${esc(d.head)}</pre>
@@ -135,18 +151,21 @@ anchor:d=>`<h2>고정점을 남깁니다</h2>
 <div class="row">${go("anchor","고정점 선언")}</div>`,
 issue:d=>{const p=d.progress,first=!p.runs_done;return `<h2>${first?"첫 과업을 내보냅니다":"다음 과업을 내보냅니다"}</h2>
 ${count(p.runs_done,p.runs_total,"과업")}
-<p>${first?"AI에게 줄 폴더(패킷)를 하나 만듭니다. 폴더에는 그 과업에 필요한 파일만 들어가고, 어느 방법에 속한 과업인지는 적혀 있지 않습니다. 순서는 무작위입니다.":"같은 일이 되풀이됩니다. 계속 하나씩 봐도 되고, 남은 것은 대역에게 한꺼번에 맡겨도 됩니다."}</p>
+<p>${first?"AI에게 줄 폴더(패킷)를 하나 만듭니다. 폴더에는 그 과업에 필요한 파일만 들어가고, 어느 방법에 속한 과업인지는 적혀 있지 않습니다. 순서는 무작위입니다.":"같은 일이 되풀이됩니다. 계속 하나씩 봐도 되고, 남은 것은 대역에게 한꺼번에 맡겨도 됩니다. 직접 쓰기로 정한 과업이 있으면 거기서 멈춥니다."}</p>
 <div class="row">${go("issue",first?"첫 패킷 만들기":"패킷 하나 만들기")}${first?"":alt("rest_runs",`남은 ${p.runs_total-p.runs_done}개 대역에게 맡기기`)}</div>`},
-work:d=>writing&&d.form?form(d):d.written&&S.job&&S.job.failed&&S.job.action!=="standin"?`<h2>고쳐서 다시 냅니다</h2>
-<p>같은 것을 그대로 다시 내면 남은 기회만 줄어듭니다. 위의 이유를 보고 고쳐 주세요.${d.form?" 쓰던 내용은 남아 있습니다.":""}</p>
-<div class="row">${d.form?`<button class="btn go" data-write>고쳐 쓰기</button>`:""}${alt("standin","대역에게 다시 쓰게 하기")}</div>${files(d)}`:`<h2>${d.written?"결과가 준비됐습니다":"이 과업을 누가 할까요?"}</h2>
-${count(d.progress.runs_done,d.progress.runs_total,"과업")}
+work:d=>{if(writing&&d.form)return form(d);const p=count(d.progress.runs_done,d.progress.runs_total,"과업");
+ if(d.written&&S.job&&S.job.failed&&S.job.action!=="standin")return `<h2>고쳐서 다시 냅니다</h2>
+<p>같은 것을 그대로 다시 내면 남은 기회만 줄어듭니다. 위의 이유를 보고 고쳐 주세요.${d.human?" 쓰던 내용은 남아 있습니다.":""}</p>
+<div class="row">${d.human?`<button class="btn go" data-write>고쳐 쓰기</button>`:go("standin","대역에게 다시 쓰게 하기")}</div>${files(d)}`;
+ if(d.human)return `<h2>이 과업은 직접 씁니다</h2>${p}
+<p>사전등록에서 기준 방법의 가설은 직접 쓰기로 정했습니다. 아래의 <code>BRIEF.md</code>(과업)와 <code>CONTRACT.md</code>(제출 형식)가 AI가 받는 것과 똑같은 안내입니다.</p>
+${look("이 두 파일만 보고 무엇을 써야 하는지 알 수 있나요? 모자란 설명이 있으면 의견으로 남겨 주세요.")}
+<div class="row"><button class="btn go" data-write>${d.written?"이어서 쓰기":"쓰기 시작"}</button></div>${files(d)}`;
+ return `<h2>${d.written?"결과가 준비됐습니다":"대역이 이 과업을 합니다"}</h2>${p}
 ${d.written?`<p>제출하면 형식, 인용문이 자료에 실제로 있는지, 사실과 추론을 구분했는지를 검사합니다. 내용이 좋은지는 검사하지 않습니다.</p>
-<div class="row">${go("submit","제출하고 검사받기")}${alt("standin","대역에게 다시 쓰게 하기")}${d.form?`<button class="btn" data-write>직접 고쳐 쓰기</button>`:""}</div>`
+<div class="row">${go("submit","제출하고 검사받기")}</div>`
 :`${look("먼저 아래의 <code>BRIEF.md</code>(과업)와 <code>CONTRACT.md</code>(제출 형식)를 읽어 보세요. 이 두 파일만 보고 무엇을 해야 하는지 알 수 있나요?")}
-<div class="row">${go("standin","대역에게 맡기기")}${d.form?`<button class="btn" data-write>내가 직접 쓰기</button>`:""}</div>
-${d.form?`<p class="hint">직접 써서 수락되면 인수 시험에 필요한 "사람이 쓴 제출"이 됩니다. 시간 여유가 있을 때 권합니다.</p>`:`<p class="hint">앞 단계의 결과를 고치는 과업이라 직접 쓰기는 다른 과업에서 할 수 있습니다.</p>`}`}
-${files(d)}`,
+<div class="row">${go("standin","대역에게 맡기기")}</div>`}${files(d)}`},
 seal:()=>`<h2>봉인하고 출처를 지웁니다</h2>
 <p>과업이 모두 끝났습니다. 봉인하면 나온 가설마다 평가 카드가 만들어집니다. 카드에는 무작위 번호만 붙고, 어느 방법에서 나왔는지는 따로 보관됩니다.</p><div class="row">${go("seal","봉인")}</div>`,
 eval_issue:d=>{const p=d.progress;return `<h2>${esc(d.who)}에게 카드를 보냅니다</h2>${count(p.evals_done,p.evals_total,"평가")}
@@ -158,7 +177,9 @@ ${d.written?`${fake("이 평가는 AI가 쓴 것이 아닙니다.")}<p>제출하
 adjudicate:d=>`<h2>이제 직접 판정합니다</h2>
 <p>평가자들의 의견이 갈린 곳과 반대 의견을 모았습니다. 카드마다 적격인지 정하고 이유를 적습니다. 이 판정은 보고서에서 평가자들의 결과와 <b>따로</b> 실립니다.</p>
 ${fake("아래의 평가와 반대 의견은 AI가 생각해서 쓴 것이 아닙니다.")}
-<form id="adj">${d.cards.map((c,i)=>card(c,i)).join("")}<div class="row"><button class="btn go">판정 제출</button></div></form>`,
+${d.planted?`<p class="hint">이 가운데 ${d.planted}장은 평가의 품질을 보려고 일부러 심은 카드입니다. 어느 것인지는 맹검을 풀 때까지 알 수 없습니다.</p>`:""}
+<form id="adj">${d.cards.map((c,i)=>card(c,i)).join("")}<div class="row"><button class="btn go">판정 제출</button><button type="button" class="btn" data-fill>남은 카드를 모두 적격으로 채우기 (연습용)</button></div>
+<p class="hint">카드가 ${d.cards.length}장입니다. 몇 장만 직접 판정해 보고 나머지는 채워도 됩니다. 채운 카드에는 "연습: 따로 판단하지 않음"이라고 적힙니다.</p></form>`,
 unblind:()=>`<h2>맹검을 풉니다</h2><p>어느 카드가 어느 방법에서 나왔는지 공개합니다. 되돌릴 수 없고, 푼 뒤에는 평가를 더 받지 않습니다.</p><div class="row">${go("unblind","승인하고 맹검 풀기")}</div>`,
 report:()=>`<h2>보고서를 만듭니다</h2><p>사전등록한 규칙을 평가 기록에 그대로 적용해 계산합니다.</p><div class="row">${go("report","보고서 만들기")}</div>`,
 verify:d=>`<h2>보고서가 나왔습니다</h2>
@@ -178,6 +199,8 @@ function card(c,i){return `<div class="card"><h4>${esc(c.title)}</h4><p class="h
 <label class="pick"><input type="radio" name="ok${i}" value="1" required>적격</label><label class="pick"><input type="radio" name="ok${i}" value="0">부적격</label>
 <label for="why${i}">이유</label><input type="text" id="why${i}" name="why${i}" data-id="${esc(c.anon_id)}" required></div>`}
 
+let picks={};
+const readPicks=f=>S.step.candidates.forEach((c,i)=>{const v=f["c"+i].value;picks[c.key]={take:v===""?null:v==="1",reason:f["r"+i].value}});
 /* 직접 쓰기 */
 let draft=null;
 const key=d=>`draft:${d.folder}:${d.run}:${d.stage}`,blankClaim=()=>({type:"observed",text:"",source:"",quote:"",premises:[]});
@@ -208,9 +231,11 @@ function md(t){const inl=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").repla
  for(const l of t.split("\n")){if(l.startsWith("|")){if(list){h+="</ul>";list=false}tb.push(l);continue}if(/^(- |\d+\. )/.test(l)){if(tb.length)flush();if(!list){h+="<ul>";list=true}h+=`<li>${inl(l.replace(/^(- |\d+\. )/,""))}</li>`;continue}flush();
   const m=l.match(/^(#+) (.*)/);if(m)h+=`<h3>${inl(m[2])}</h3>`;else if(l.trim())h+=`<p>${inl(l.replace(/^> /,""))}</p>`}flush();return h}
 
-const NAME={new:"기록 폴더 만드는 중",init:"기록 폴더 만드는 중",sources:"자료를 등록하는 중",specs:"방법과 규칙을 등록하는 중",rest_runs:"대역이 남은 과업을 하는 중",rest_evals:"대역이 남은 평가를 하는 중",report:"보고서를 만드는 중",verify:"장부를 검사하는 중"};
+const NAME={new:"기록 폴더 만드는 중",init:"기록 폴더 만드는 중",sources:"회사 자료를 등록하는 중",candidates:"후보를 등록하고 묶음을 고정하는 중",specs:"방법과 규칙을 등록하는 중",rest_runs:"대역이 남은 과업을 하는 중",rest_evals:"대역이 남은 평가를 하는 중",report:"보고서를 만드는 중",verify:"장부를 검사하는 중"};
 function log(j){return j&&j.lines.length?`<details ${""}><summary>방금 실행한 명령 ${j.lines.length}개</summary>${j.lines.map(x=>`<div class="cmd"><code>${esc(x.cmd)}</code><pre class="${x.code?"r":""}">${esc(x.out||"(출력 없음)")}</pre></div>`).join("")}</details>`:""}
 function fail(j){if(!j||!j.failed)return"";const x=j.lines[j.lines.length-1]||{out:""},ls=x.out.split("\n");
+ if(x.out.includes("origin_unchecked"))return `<div class="bad" role="alert"><b>등록할 수 없는 후보가 있습니다.</b> 출처가 열리지 않는 후보는 실제로 있는 자료인지 확인할 수 없어 등록되지 않습니다. AI가 지어낸 자료일 수 있습니다. 그 후보를 거절로 바꿔 주세요. 고른 것은 그대로 남아 있고, 아직 아무것도 등록되지 않았습니다.</div>`;
+ if(x.out.includes("input_drift"))return `<div class="bad" role="alert"><b>이 연습은 이어 갈 수 없습니다.</b> 연습하는 사이에 프로그램의 규칙 파일이 고쳐져, 미리 고정해 둔 것과 달라졌습니다. 아래 "문제가 있나요?"에서 처음부터 새로 시작해 주세요. (실제 실험에서도 도중에 규칙이 바뀌면 이렇게 멈춥니다.)</div>`;
  return `<div class="bad" role="alert"><b>${x.cmd==="앱 오류"?"앱에 문제가 생겼습니다. 의견으로 남겨 주시면 고치겠습니다.":"통과하지 못했습니다"}</b>${x.cmd==="앱 오류"?"":`<div>${esc(ls[0])}</div>${ls.length>1?`<ul>${ls.slice(1).map(l=>`<li>${esc(l.replace(/^\s*- /,""))}</li>`).join("")}</ul>`:""}`}</div>`}
 
 let at=null;
@@ -229,6 +254,8 @@ async function tick(){clearTimeout(timer);let wait=4000;try{const n=await api("/
  timer=setTimeout(tick,wait)}
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const x=b.dataset;
  if(x.do){if(x.do==="new"&&S.step.events&&S.step.key!=="finished"&&!confirm("새 연습을 시작할까요? 지금 기록은 폴더에 남습니다."))return;b.disabled=true;act(x.do,x.do==="anchor"?{medium:$("#medium").value}:{})}
+ else if(x.item){b.disabled=true;act("item",{item:x.item})}
+ else if("fill" in x){document.querySelectorAll("#adj .card").forEach((c,i)=>{const f=c.closest("form");if(!f["ok"+i].value){f["ok"+i].value="1";const w=c.querySelector("[data-id]");if(!w.value)w.value="연습: 따로 판단하지 않음"}})}
  else if("tab" in x){tab=x.tab;draw()}
  else if("write" in x){writing=true;shown="";draw()}
  else if("back" in x){writing=false;shown="";draw()}
@@ -240,8 +267,10 @@ document.addEventListener("input",e=>{const t=e.target,x=t.dataset;if(!writing||
  if("p" in x){const c=draft.claims[+x.c],p=+x.p;c.premises=t.checked?[...c.premises,p].sort((a,b)=>a-b):c.premises.filter(q=>q!==p)}
  else if("c" in x&&x.k){draft.claims[+x.c][x.k]=t.value;if(x.k==="type"){keep();draw();return}}
  else if(x.g)draft[x.g][x.k]=t.value;else if(x.k)draft[x.k]=t.value;keep()});
+document.addEventListener("change",e=>{const f=e.target.closest("#cand");if(f)readPicks(f)});
 document.addEventListener("submit",async e=>{e.preventDefault();
  if(e.target.id==="adj"){const items=[...e.target.querySelectorAll("[data-id]")].map((t,i)=>({anon_id:t.dataset.id,operator_eligible:e.target["ok"+i].value==="1",basis:t.value}));act("adjudicate",{items});return}
+ if(e.target.id==="cand"){readPicks(e.target);act("candidates",{choices:S.step.candidates.map(c=>({key:c.key,...picks[c.key]}))});return}
  if(e.target.id==="prop"){act("prereg",{chosen:S.step.proposal.map((p,i)=>p.choices?p.choices[+e.target["p"+i].value][0]:null)});return}
  const h=$("#main h2"),r=await api("/api/feedback",{kind:new FormData(e.target).get("kind"),text:$("#fbtext").value,where:h?h.textContent:""});
  $("#fbmsg").textContent=r.error||"저장했습니다. 처리되면 아래에 답이 달립니다.";if(!r.error)$("#fbtext").value="";tick()});

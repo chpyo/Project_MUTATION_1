@@ -1,0 +1,134 @@
+{
+ "schema": "mutation.control_cards/0.2",
+ "cards": [
+  {
+   "control_kind": "duplicate",
+   "duplicate_of": "RUN-0001#H1",
+   "case_id": "CASE-0001",
+   "title": "정기 갱신 방안 가",
+   "body": {
+    "problem_need": "작업장 안내물의 갱신이 늦다.",
+    "capability": "대형 출력과 설치.",
+    "novel_relationship": "정기 갱신 방안 가: 인쇄 역량과 갱신 필요의 연결.",
+    "mechanism": "변경이 생기면 묶음으로 다시 만들어 교체한다.",
+    "actors_transaction": "제조시설이 정기 관리비를 낸다.",
+    "economic_logic": "미검증.",
+    "falsification_experiment": "갱신이 드물면 틀린 것이다."
+   },
+   "human_social_impact": {
+    "user_benefit": "작업자의 이해",
+    "human_capability": "설치 인력의 활용",
+    "employment": "변화 작음",
+    "social_externality": "폐기물 증가 가능",
+    "harms": "확인된 것 없음. 자료에 단서가 없다"
+   },
+   "claims": [
+    {
+     "claim_id": "C1",
+     "type": "observed",
+     "text": "대상 기업은 평판 출력기 6대를 보유한다.",
+     "evidence": [
+      {
+       "source_id": "SRC-0001",
+       "quote": "UV 평판 출력기 6대"
+      }
+     ]
+    },
+    {
+     "claim_id": "C2",
+     "type": "observed",
+     "text": "안내물 갱신이 평균 3주 늦다.",
+     "evidence": [
+      {
+       "source_id": "SRC-0004",
+       "quote": "작업 안내물의 갱신이 공정 변경보다 평균 3주 늦다"
+      }
+     ]
+    },
+    {
+     "claim_id": "C3",
+     "type": "inferred",
+     "text": "출력·설치 역량은 안내물 정기 갱신에 쓸 수 있다.",
+     "premises": [
+      "C1",
+      "C2"
+     ]
+    },
+    {
+     "claim_id": "C4",
+     "type": "assumed",
+     "text": "구매자는 정기 관리비를 낼 의사가 있다."
+    },
+    {
+     "claim_id": "C5",
+     "type": "unknown",
+     "text": "갱신 빈도는 확인하지 못했다."
+    }
+   ]
+  },
+  {
+   "control_kind": "defective",
+   "case_id": "CASE-0001",
+   "title": "심은 카드",
+   "body": {
+    "problem_need": "작업장 안내물의 갱신이 늦다.",
+    "capability": "대형 출력과 설치.",
+    "novel_relationship": "정기 갱신 방안 가: 인쇄 역량과 갱신 필요의 연결.",
+    "mechanism": "변경이 생기면 묶음으로 다시 만들어 교체한다.",
+    "actors_transaction": "제조시설이 정기 관리비를 낸다.",
+    "economic_logic": "구매자는 월 300만원을 낸다.",
+    "falsification_experiment": "갱신이 드물면 틀린 것이다."
+   },
+   "human_social_impact": {
+    "user_benefit": "작업자의 이해",
+    "human_capability": "설치 인력의 활용",
+    "employment": "변화 작음",
+    "social_externality": "폐기물 증가 가능",
+    "harms": "확인된 것 없음. 자료에 단서가 없다"
+   },
+   "claims": [
+    {
+     "claim_id": "C1",
+     "type": "observed",
+     "text": "대상 기업은 평판 출력기 6대를 보유한다.",
+     "evidence": [
+      {
+       "source_id": "SRC-0001",
+       "quote": "UV 평판 출력기 6대"
+      }
+     ]
+    },
+    {
+     "claim_id": "C2",
+     "type": "observed",
+     "text": "안내물 갱신이 평균 3주 늦다.",
+     "evidence": [
+      {
+       "source_id": "SRC-0004",
+       "quote": "작업 안내물의 갱신이 공정 변경보다 평균 3주 늦다"
+      }
+     ]
+    },
+    {
+     "claim_id": "C3",
+     "type": "inferred",
+     "text": "출력·설치 역량은 안내물 정기 갱신에 쓸 수 있다.",
+     "premises": [
+      "C1",
+      "C2"
+     ]
+    },
+    {
+     "claim_id": "C4",
+     "type": "assumed",
+     "text": "구매자는 정기 관리비를 낼 의사가 있다."
+    },
+    {
+     "claim_id": "C5",
+     "type": "unknown",
+     "text": "갱신 빈도는 확인하지 못했다."
+    }
+   ]
+  }
+ ]
+}

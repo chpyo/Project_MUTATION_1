@@ -1,0 +1,189 @@
+{
+ "schema": "mutation.prereg/0.2",
+ "parent_experiment": null,
+ "kind": "exploratory",
+ "validation_stage": "V0",
+ "question": "[TEST] 안내만 보고 끝까지 갈 수 있는가",
+ "cases": [
+  {
+   "case_id": "CASE-0001",
+   "bundle_id": "BND-0001"
+  }
+ ],
+ "case_selection_rule": "시험용 하나",
+ "bundle_composition_rule": "역량 3건은 운영자가 고르고, 필요 3건은 회사를 모르는 AI 세션이 찾아 운영자가 승인한다",
+ "condition": "fixed_information",
+ "evidence_tags_in_packet": false,
+ "arms": [
+  {
+   "label": "armG",
+   "role": "baseline",
+   "procedure": "general-test@0.1.0",
+   "instruction_author": "시험용",
+   "differs_from_b2": "자료 조사 없음",
+   "profile": {
+    "provider": "없음",
+    "agent": "연습용 대역",
+    "agent_version": "1",
+    "model": "없음",
+    "effort": "없음",
+    "tools": "없음",
+    "network": "없음",
+    "start_mode": "명령"
+   },
+   "budget": {
+    "sessions_max": 4,
+    "minutes_max": 120
+   }
+  },
+  {
+   "label": "armK",
+   "role": "method",
+   "procedure": "m1-test@0.1.0",
+   "instruction_author": "시험용",
+   "profile": {
+    "provider": "없음",
+    "agent": "연습용 대역",
+    "agent_version": "1",
+    "model": "없음",
+    "effort": "없음",
+    "tools": "없음",
+    "network": "없음",
+    "start_mode": "명령"
+   },
+   "budget": {
+    "sessions_max": 4,
+    "minutes_max": 120
+   }
+  }
+ ],
+ "form": "form-test@0.1.0",
+ "quote_rule": "quote-match@0.3.0",
+ "identifier_list": "identifiers@0.1.0",
+ "rubric": "rubric-test@0.1.0",
+ "replicates": 1,
+ "order_seed_rule": "prereg_sha256",
+ "resubmit_max": 1,
+ "stage_attempt_max": 2,
+ "min_valid_runs_per_arm": 1,
+ "roles": {
+  "assessors": [
+   {
+    "slot": "A1",
+    "kind": "ai",
+    "provider": "없음",
+    "model_family": "대역",
+    "same_family_as_generator": true
+   },
+   {
+    "slot": "A2",
+    "kind": "ai",
+    "provider": "없음",
+    "model_family": "대역",
+    "same_family_as_generator": true
+   }
+  ],
+  "adversarial": [
+   {
+    "slot": "R1",
+    "kind": "ai",
+    "provider": "없음",
+    "model_family": "대역",
+    "same_family_as_generator": true
+   }
+  ],
+  "cluster_judges": [
+   {
+    "slot": "J1",
+    "kind": "ai",
+    "provider": "없음",
+    "model_family": "대역",
+    "same_family_as_generator": true
+   },
+   {
+    "slot": "J2",
+    "kind": "ai",
+    "provider": "없음",
+    "model_family": "대역",
+    "same_family_as_generator": true
+   }
+  ],
+  "operator_review": true
+ },
+ "evaluation_instructions": {
+  "assessor": "eval-assessor@0.1.0",
+  "adversarial": "eval-adversarial@0.1.0",
+  "cluster": "eval-cluster@0.1.0",
+  "operator_review": "eval-operator@0.1.0"
+ },
+ "min_assessors_complete": 2,
+ "identifiability_probe": false,
+ "control_cards": 0,
+ "eligibility": {
+  "dimensions": {
+   "mechanistic_validity": [
+    "지지",
+    "조건부 성립"
+   ],
+   "evidence_strength": [
+    "지지",
+    "조건부 성립"
+   ],
+   "novelty": [
+    "신규 후보"
+   ]
+  },
+  "assessor_agreement": "all",
+  "adversarial_use": "exclude_if_refuted_flag"
+ },
+ "analysis": {
+  "unit": "case",
+  "replicate_aggregation": "union",
+  "primary_outcome": "unique_vs_baseline",
+  "diversity": "cluster_count"
+ },
+ "invalidation_rules": [
+  {
+   "id": "INV-1",
+   "text": "비교군별 유효 실행이 최소값 미만",
+   "kind": "min_valid_runs"
+  },
+  {
+   "id": "INV-2",
+   "text": "패킷 입력이 바뀜",
+   "kind": "packet_input_changed"
+  },
+  {
+   "id": "INV-3",
+   "text": "누출 정황",
+   "kind": "operator_judged"
+  },
+  {
+   "id": "INV-4",
+   "text": "Workbench 코드가 바뀜",
+   "kind": "workbench_version_changed"
+  }
+ ],
+ "narrative": {
+  "clustering_guidance": "필요, 역량, 작동 원리가 같으면 같은 관계로 본다",
+  "disagreement_guidance": "유형을 적는다",
+  "stopping_guidance": "계획한 실행이 끝나면 멈춘다",
+  "known_uncontrolled": [
+   "모든 결과를 연습용 대역이 지어냈다"
+  ]
+ },
+ "draft": {
+  "author": {
+   "kind": "ai_session",
+   "note": "[TEST] 연습용 초안"
+  },
+  "session_also_generates_or_evaluates": false,
+  "author_saw_results_of_these_cases": false,
+  "rationale": {
+   "eligibility": "그럴듯하지만 근거가 없거나 회사가 이미 아는 것을 세지 않는다. 평가자 둘이 모두 인정해야 적격으로 본다.",
+   "invalidation_rules": "결과를 본 뒤에 마음에 안 드는 실행을 빼지 못하게, 무효로 할 경우를 미리 정한다.",
+   "analysis": "가설의 수가 아니라 서로 다른 관계의 수를 센다. 같은 방법을 반복한 차이를 기준선으로 삼는다."
+  },
+  "operator_changes": []
+ }
+}
