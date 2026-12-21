@@ -1,6 +1,6 @@
 # ADR-0009 — Method as Data와 최소 연산 조합(제안)
 
-- **상태:** 1부(Method as Data) 승인 (Accepted) — 2026-12-16 사용자 승인. **2부(연산 조합, 기준군)는 제안 상태로 남는다** — 연구 방법 결정(D-04)으로 따로 승인받는다
+- **상태:** 1부(Method as Data) 승인 (Accepted) — 2026-12-16 사용자 승인. **2부(연산 조합, 기준군)는 2026-12-21 승인** — D-04: K1, Path A 원천 사례는 (b) 자료 묶음에 넣음(유사 사례 갈래가 수집, [ADR-0016](ADR-0016-track-research-sessions.md)), 기준군은 자기 주도형(B2′), 지시문은 M1을 모르는 별도 세션이 쓴다. 상세는 [DECISIONS_REQUIRED](../DECISIONS_REQUIRED.md)의 결정표
 - **작성일:** 2026-12-15 / **개정:** 2026-12-16 (적대적 리뷰 R1-03, R1-06, R1-15, R1-16 반영)
 - **관련 요구:** AR-02, AR-07, DM-P2, DM-P3, TF Principle 01, AGENTS §6 / AC-02, AC-03, AC-09
 
